@@ -47,4 +47,4 @@ The agent asks before every shell command and never pushes or deploys. A repo's 
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MITNC-1.0, see [LICENSE](LICENSE).
