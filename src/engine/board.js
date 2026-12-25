@@ -7,6 +7,7 @@ import { DECISION, INK, MILESTONE, MUTED, PHASES, PROOF, YOU } from "./palette";
 import { buildTimeline, drawTimeline, TL, xToTime } from "./timeline";
 import { c4Tag, dataOf, dfdIds, dfdRole, LAYER_COLOR, LAYERS, layerOf, parseColumns, parseLinks, parseSteps, sentenceCase, tagCase } from "./views";
 import { explodeLayout, explodeOf, explodeSkeletons } from "./explode";
+import { impactOf } from "./impact";
 import { drawEr, drawInside, drawSequence } from "./diagrams";
 import { drawUml, mergeClass } from "./uml";
 import { STICKERS, stickerEdit } from "./stickers";
@@ -287,6 +288,7 @@ export class Board {
     this.onPhase = onPhase;
     this.tlFollow = true; // refit the Timeline as it grows, until the user pans or zooms it
     this.tlFrame = "";
+    this.insets = { top: 0, right: 0, bottom: 0, left: 0 }; // what App floats over the board's edges, kept clear when it's framed
     this.reset();
   }
 
@@ -348,6 +350,10 @@ export class Board {
   focusSet() {
     const f = this.focus, m = this.model;
     if (!f) return null;
+    if (f.trace) {
+      const hit = impactOf(m, f.trace);
+      return hit && { nodes: hit.nodes, edges: hit.edges, decisions: new Set([...hit.decisions, f.trace.split(":")[1]]) };
+    }
     let nodes;
     if (f.layer) {
       nodes = new Set(Object.values(m.nodes).filter((n) => [f.layer, null].includes(layerOf(n))).map((n) => n.id));
@@ -376,7 +382,7 @@ export class Board {
       const ek = edgeOf.get(e.id) ?? edgeOf.get(e.containerId);
       if (ek) return keep.edges.has(ek);
       const dec = e.groupIds?.[0]?.startsWith("g:dec-") || TIE.test(e.id) ? this.model.decisions[e.groupIds?.[0]?.slice(6) ?? e.id.replace(/^dec-(.+)-l\d+$/, "$1")] : null;
-      if (dec) return dec.affects.some((a) => keep.nodes.has(a));
+      if (dec) return keep.decisions ? keep.decisions.has(dec.id) : dec.affects.some((a) => keep.nodes.has(a));
       return true; // notes, questions, the key, flow steps, your own drawing
     };
     return els.map((e) => {
@@ -453,10 +459,25 @@ export class Board {
 
   // Frame every canvas on its content.
   fit(animate = false) {
-    this.api.scrollToContent(this.api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.94, animate });
+    this.fitBoard(animate);
     this.fitWhy(animate);
     this.tlFollow = true;
     this.fitTimeline(animate);
+  }
+
+  // The Architecture board: the drawing itself once there is one (at least a board's worth, so a
+  // small plan doesn't fill the screen), the whole empty grid before that.
+  fitBoard(animate = false) {
+    const all = this.api.getSceneElements();
+    const drawn = Object.keys(this.model.nodes).length ? all.filter((e) => e.id !== "frame") : [];
+    this.frameOn(drawn.length ? drawn : all, { min: drawn.length ? [760, 420] : [0, 0], zoom: 1, animate });
+  }
+  frameOn(els, { min: [mw, mh], zoom, animate }) {
+    if (!els.length) return;
+    const [x1, y1, x2, y2] = getCommonBounds(els);
+    const w = Math.max(x2 - x1, mw), h = Math.max(y2 - y1, mh);
+    const box = { ...els[0], id: "fit-frame", x: (x1 + x2) / 2 - w / 2, y: (y1 + y2) / 2 - h / 2, width: w, height: h, angle: 0, type: "rectangle", points: undefined };
+    this.api.scrollToContent([box], { fitToViewport: true, viewportZoomFactor: zoom, animate, canvasOffsets: this.insets });
   }
 
   fitWhy(animate = false) {
@@ -1503,7 +1524,7 @@ export class Board {
   // { layer, explode: true } opens the layer up in place (drawExplode) and frames it.
   setFocus(focus) {
     const was = this.focus;
-    this.focus = focus?.layer || focus?.flow ? focus : null;
+    this.focus = focus?.layer || focus?.flow || focus?.trace ? focus : null;
     this.hideAlternatives();
     this.drawFlowSteps();
     this.drawExplode();
@@ -1548,14 +1569,10 @@ export class Board {
   // Frame what the focus keeps (an opened layer and its parts), or the whole board.
   fitFocus(animate = false) {
     const keep = this.focusSet();
-    if (!keep) return this.api.scrollToContent(this.api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.94, animate });
+    if (!keep) return this.fitBoard(animate);
     const els = this.api.getSceneElements().filter((e) => e.id.startsWith("ex:") || keep.nodes.has(this.nodeByEl(e.id)?.id));
-    if (!els.length) return;
     // A layer of one small part would fill the screen: frame at least a board's worth around it.
-    const [x1, y1, x2, y2] = getCommonBounds(els);
-    const w = Math.max(x2 - x1, 820), h = Math.max(y2 - y1, 520);
-    const frame = { ...els[0], id: "fit-frame", x: (x1 + x2) / 2 - w / 2, y: (y1 + y2) / 2 - h / 2, width: w, height: h, angle: 0, type: "rectangle", points: undefined };
-    this.api.scrollToContent([frame], { fitToViewport: true, viewportZoomFactor: 0.86, animate });
+    this.frameOn(els, { min: [820, 520], zoom: 0.86, animate });
   }
 
   // A focused flow's steps as numbered dots along its links, in order; a step with no link drawn
@@ -1976,6 +1993,83 @@ export class Board {
     this.kill(els, ids);
     this.api.updateScene({ elements: els, appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     return true;
+  }
+
+  // Take back one change that hasn't been sent (an entry of diff()): the board goes back to what the
+  // agent drew there, and every other change stays.
+  revert(d) {
+    const { nodes, edges, decisions } = this.model;
+    const els = this.scene();
+    const restore = (mine) => {
+      for (const [i, e] of els.entries()) if (e.isDeleted && mine(e)) els[i] = bump(e, { isDeleted: false });
+    };
+    switch (d.kind) {
+      case "rename": {
+        const n = nodes[d.node], i = els.findIndex((e) => e.id === `${n?.elId}:label`);
+        if (i === -1) return;
+        els[i] = bump(els[i], { text: n.name, originalText: n.name });
+        this.commit(els);
+        return this.redrawNode(d.node); // measured again for the old name
+      }
+      case "remove": {
+        const n = nodes[d.node];
+        if (!n) return;
+        restore((e) => e.id === n.elId || e.id.startsWith(`${n.elId}:`) || e.containerId === n.elId);
+        // Its arrows bind to it again; one you'd disconnected before that stays disconnected.
+        const own = Object.values(edges).filter((e) => (e.from === d.node || e.to === d.node) && els.some((x) => x.id === e.elId && !x.isDeleted));
+        this.kill(els, new Set(els.filter((x) => own.some((e) => x.containerId === e.elId)).map((x) => x.id))); // drawEdge labels them anew
+        for (const e of own) this.drawEdge(e, els);
+        this.commit(els);
+        return this.redrawNode(d.node);
+      }
+      case "unlink": {
+        const e = edges[`${d.from}>${d.to}`];
+        if (!e) return;
+        this.drawEdge(e, els);
+        return this.commit(els);
+      }
+      case "reject":
+        if (!decisions[d.decision]) return;
+        restore((e) => e.groupIds?.includes(`g:dec-${d.decision}`));
+        this.commit(els);
+        return this.redrawDecisions();
+      case "choose":
+        return this.hideAlternatives();
+      default: // what you drew: a part, an arrow, a note, a sticker
+        this.kill(els, new Set([d.elId]));
+        this.commit(els);
+    }
+  }
+
+  // Select one thing on the board, as a click on it would, and bring it into view.
+  select(lid) {
+    const id = this.elementFor(lid);
+    const el = id && this.api.getSceneElements().find((e) => e.id === id);
+    if (!el) return false;
+    // Its whole group, as a click selects it (Rename steps into the group from there).
+    const g = el.groupIds.at(-1);
+    const all = g ? this.api.getSceneElements().filter((e) => e.groupIds.includes(g)) : [el];
+    this.api.updateScene({
+      appState: { selectedElementIds: Object.fromEntries(all.map((e) => [e.id, true])), selectedGroupIds: g ? { [g]: true } : {}, editingGroupId: null },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    this.show(lid);
+    return true;
+  }
+
+  show(lid) {
+    const id = this.elementFor(lid);
+    const el = id && this.api.getSceneElements().find((e) => e.id === id);
+    if (!el) return;
+    // Pan just enough to show it, clear of what floats over the board: its card on the right, and a
+    // decision's options, which fan out beside it.
+    const st = this.api.getAppState(), z = st.zoom.value, pad = this.insets;
+    const card = st.width > 760 ? 350 : 0, fan = lid.startsWith("decision:") ? 196 : 0;
+    const [x1, y1, x2, y2] = getCommonBounds([el]);
+    const shift = (lo, hi, min, max) => (hi > max ? max - hi : 0) || (lo < min ? min - lo : 0);
+    const dx = shift((x1 + st.scrollX) * z, (x2 + fan + st.scrollX) * z, pad.left + 8, st.width - pad.right - card);
+    const dy = shift((y1 + st.scrollY) * z, (y2 + st.scrollY) * z, pad.top + 8, st.height - pad.bottom);
+    if (dx || dy) this.api.updateScene({ appState: { scrollX: st.scrollX + dx / z, scrollY: st.scrollY + dy / z }, captureUpdate: CaptureUpdateAction.NEVER });
   }
 
   // Sticky notes are the one place words belong on the board: they're the user's own.

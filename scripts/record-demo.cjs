@@ -103,7 +103,7 @@ const caption = (text) =>
       c.id = "demo-caption";
       const board = document.querySelector(".lens-bar")?.getBoundingClientRect();
       Object.assign(c.style, {
-        position: "fixed", bottom: "58px", left: `${board ? board.left + board.width / 2 : innerWidth / 3}px`, transform: "translateX(-50%)",
+        position: "fixed", bottom: "112px", left: `${board ? board.left + board.width / 2 : innerWidth / 3}px`, transform: "translateX(-50%)",
         zIndex: 2147483000, background: "var(--ink)", color: "var(--panel)", font: "600 20px var(--ui)", padding: "10px 22px",
         borderRadius: "999px", boxShadow: "var(--sh)", whiteSpace: "nowrap", transition: "opacity 200ms", opacity: "0",
       });
@@ -113,7 +113,7 @@ const caption = (text) =>
     c.style.opacity = text ? "1" : "0";
     // The corner label follows the layout, which settles after the intro.
     const l = document.getElementById("demo-label");
-    const menu = document.querySelector('[data-tour="board"] .main-menu-trigger')?.getBoundingClientRect();
+    const menu = document.querySelector('.glass-toggle')?.getBoundingClientRect();
     if (l && menu) Object.assign(l.style, { top: `${menu.top + 2}px`, left: `${menu.right + 10}px` });
   }, text);
 
@@ -122,8 +122,8 @@ const label = (text) =>
   S((text) => {
     const c = document.createElement("div");
     c.id = "demo-label";
-    // Beside Excalidraw's menu button, at the canvas's top left.
-    const menu = document.querySelector('[data-tour="board"] .main-menu-trigger')?.getBoundingClientRect();
+    // Beside the glass's pull tab, at the canvas's top left.
+    const menu = document.querySelector('.glass-toggle')?.getBoundingClientRect();
     Object.assign(c.style, {
       position: "fixed", top: `${menu ? menu.top + 2 : 220}px`, left: `${menu ? menu.right + 10 : 60}px`, zIndex: 2147483000,
       background: "var(--accent)", color: "var(--ink)", border: "var(--bw) solid var(--ink)", font: "700 15px var(--ui)",
