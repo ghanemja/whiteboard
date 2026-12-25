@@ -103,11 +103,19 @@ You don't have to type to change its mind. **Edit the board**, and your changes 
 
 ### Pull the glass down
 
-The board sits **behind glass**. You can click anything to learn what it is, but nothing moves by accident. To change the plan, press **Pull down to edit**, the first button in **Edit the plan** above the board: the glass slides away and the same button turns into **Glass back up**, which puts it back without sending. **Submit** sends your changes and puts the glass back too.
+The board sits **behind glass**. You can click anything to learn what it is, but nothing moves by accident. To change the plan, press **Pull down to edit**, the tab hanging from the top of the board: the glass slides away and the same tab turns into **Glass back up**, which puts it back without sending. **Submit** sends your changes and puts the glass back too.
 
-![The board behind glass, with Pull down to edit at the left of Edit the plan](../screenshots/glass/1-behind-glass.png)
+![The board behind glass, with the Pull down to edit tab at its top left](../screenshots/glass/1-behind-glass.png)
 
-Buttons that change the plan (**Use this**, **Rename**, **Remove** on a card, or any **Edit the plan** button) pull the glass down for you.
+Buttons that change the plan (**Use this**, **Rename**, **Remove** on a card, or any tool at the foot of the board) pull the glass down for you.
+
+### Go through the decisions
+
+**The plan is ready** has a small button for each decision (**D1**, **D2**…) and counts the ones you've looked at. Press one, then use **‹** **›** on its card (or the ← and → keys) to go through the rest.
+
+### See what a change could reach
+
+A card ends with **If it changes**: the other parts and decisions a change there could affect. **Trace it on the board** lights up only those. **Show everything** (or Esc) brings the rest back.
 
 ### Pick another option for a decision
 
@@ -115,17 +123,17 @@ Click a ◇, then press **Use this** next to one of the other options. Or drag o
 
 ![The decision card with Use this ringed, and the tour card beside it](../screenshots/tour/04-use-this.png)
 
-### Use the Edit the plan toolbar
+### Use the tools
 
-**Edit the plan** above the board has buttons with words:
+The tools float at the foot of the board:
 
 | Button | What it does |
 | --- | --- |
 | **Rename** | Change a part's name, for example to swap a technology ("Postgres" → "SQLite") |
-| **Add a part** | Draw a box and name it: "I want this too" |
+| **Add part** | Draw a box and name it: "I want this too" |
 | **Connect** | Draw an arrow from one part to another |
 | **Remove** | Remove the selected part or arrow, or reject the selected ◇ |
-| **Add a note** | Write a note on the board, like "English PDFs only" |
+| **Add note** | Write a note on the board, like "English PDFs only" |
 
 ### Stickers
 
@@ -139,7 +147,7 @@ The three stickers sit at the top of the board. Drag one onto a part or a ◇. I
 
 ### Send your changes
 
-Your changes collect in a list at the bottom of the panel. At the plan gate:
+Your changes collect in a list at the bottom of the panel. **Undo** beside one takes back just that change. At the plan gate:
 
 - **Revise plan** redraws the plan with your changes and asks you again.
 - **Approve with changes** folds them in and starts building.
@@ -171,7 +179,7 @@ The bar above the board shows the same plan other ways. It never changes the pla
 | **Sequence** | One request, step by step, as a sequence diagram (pick the flow under **Flows & export**) |
 | **UML** | UML diagrams: tick **Class**, **Component**, **Sequence** and **Activity**, one or all, and they're drawn one under another |
 
-Each part sits on a colored plate: that's its **layer** (blue Frontend, violet Backend, teal Data, orange ML, grey External; the key under the board says which is which). The colors are the same in every view, and so is the hand-drawn look, so Backend is violet whether you read Pictures, C4, Database or Sequence.
+Each part sits on a colored plate: that's its **layer** (blue Frontend, violet Backend, teal Data, orange ML, grey External; the **Zoom into** buttons carry the same colors). The colors are the same in every view, and so is the hand-drawn look, so Backend is violet whether you read Pictures, C4, Database or Sequence.
 
 **Zoom into** opens one layer right there on the board, so you see what its parts are made of. Nothing moves: the other layers fade, and each of the layer's parts bursts into small pictures in the same color, joined by dashed lines: pages (a browser window), routes (a plug), steps (a gear), jobs (a clock), models (a sparkle), tables (a grid), stored files (a page), libraries (a parcel). The board zooms to fit. You can still edit it, and clicking a piece tells you about its part.
 
@@ -284,6 +292,9 @@ Other coding agents work too: Gemini CLI, OpenCode, Cursor, GitHub Copilot and a
 
 - The yellow **tips** card always says which step you're on and what to do. **Hide tips** puts it away; the **?** button brings it back.
 - Click anything on the board to learn what it is. The legend (section 3) says what each color and mark means.
+- **Find** (⌘K, or Ctrl K) goes to any part, decision, connection or changed file as you type, and does anything the buttons do.
+- **Copy PR summary** (on the Review card) writes up the run for a pull request. In a replay, drag the bar at the bottom to any moment.
+- Drag the edge between the board and the panel to give either more room.
 - **⇩** (top of the panel) downloads the whole log, if you want to read everything it said and did.
 - **Draw as** and **Zoom into** (above the board) show the plan other ways; **Flows & export** shows one flow's steps and exports the view as Mermaid, SVG or PNG.
 - The glass over the board keeps clicks safe: pull it down to change things.

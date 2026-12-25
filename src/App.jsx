@@ -7,6 +7,10 @@ import { AREAS, areaOf, fmt, STICKER_WORD } from "./engine/timeline";
 import { busyDecisions, LAYER_COLOR, LAYERS, layerOf, openableLayers, tagCase, toDfdMermaid, toErMermaid, toInsideMermaid, toMermaid, toSequence } from "./engine/views";
 import { buildReview, penMarks } from "./engine/review";
 import { logMarkdown } from "./engine/logfile";
+import { findItems } from "./engine/find";
+import { impactOf } from "./engine/impact";
+import { decisionRecords, prSummary } from "./engine/report";
+import { FindBox } from "./Find";
 import { createHistory } from "./engine/history";
 import { presentable } from "./engine/present";
 import { toUmlMermaid, UML_KINDS } from "./engine/uml";
@@ -132,7 +136,8 @@ function FlowSteps({ flow, model, onHover, onClose }) {
 }
 
 // Board edits grouped by what they change: ▢ architecture, ◇ decision, ✐ scope.
-function EditList({ decisions }) {
+// onUndo: the ones not sent yet can be taken back one at a time.
+function EditList({ decisions, onUndo }) {
   return (
     <ul className="edits">
       {Object.entries(AREAS).map(([a, { icon, label }]) => {
@@ -147,7 +152,12 @@ function EditList({ decisions }) {
                 {ds.map((d) => (
                   <li key={d.key ?? editKey(d)}>
                     <span className={`g g-${d.kind}`}>{GLYPH[d.kind]}</span>
-                    <span>{describe(d)}</span>
+                    <span className="edit-what">{describe(d)}</span>
+                    {onUndo && (
+                      <button className="linkish edit-undo" onClick={() => onUndo(d)} title="Take back this change; the others stay">
+                        Undo
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -296,7 +306,7 @@ function FileDiff({ f }) {
 }
 
 // The end of a run: what needs a look, each row linked to where to look (src/engine/review.js).
-function ReviewCard({ rows, onGo }) {
+function ReviewCard({ rows, onGo, onCopy, copied }) {
   const todo = rows.filter((r) => r.tone === "bad" || r.tone === "warn").length;
   return (
     <div className="review" role="region" aria-label="Review">
@@ -328,6 +338,9 @@ function ReviewCard({ rows, onGo }) {
           </li>
         ))}
       </ul>
+      <button className="secondary rv-copy" onClick={onCopy} title="The goal, decisions with their proof, the diagram, what changed and what to look at, as Markdown">
+        {copied === "ok" ? "✓ Copied" : copied === "failed" ? "✗ Couldn't copy" : "Copy PR summary"}
+      </button>
     </div>
   );
 }
@@ -854,7 +867,7 @@ const KIND_HELP = {
 };
 const DSTATE_WORD = { proposed: "Proposed: not approved yet", accepted: "Approved", changed: "Changed", rejected: "Rejected" };
 const PROOF_WORD = { pass: "Proven by a test ✓", fail: "Failed its check ✗" };
-function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChallenge, onPick, onOpen, onCode, onInside, onAnswer, onConfirm, onCorrect }) {
+function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChallenge, onPick, onOpen, onCode, onInside, onAnswer, onConfirm, onCorrect, onStep, onTrace, traced, help }) {
   const [k, id] = lid.split(/:(.*)/s);
   const name = (n) => model.nodes[n]?.name ?? n;
   const n = k === "node" && model.nodes[id];
@@ -867,6 +880,21 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
       <dt>{label}</dt>
       <dd>{value}</dd>
     </>
+  );
+  // What a change to it could reach (impact.js): the names here, the picture on the board.
+  const hit = (n || d) && impactOf(model, lid);
+  const felt = hit && (d ? [...hit.roots.map((r) => ({ id: r })), ...hit.reach] : hit.reach);
+  const reach = hit && felt.length + hit.decisions.length > 0 && (
+    <div className="ex-reach">
+      <div className="ex-k">If it changes</div>
+      <p>
+        {felt.length > 0 ? <>Check {felt.map((r) => name(r.id)).join(", ")}</> : "No other part depends on it"}
+        {hit.decisions.length > 0 && <>{felt.length > 0 ? ", and " : ", but see "}{hit.decisions.map((x) => `D${model.decisions[x].n}`).join(", ")}</>}.
+      </p>
+      <button className="secondary" onClick={() => onTrace(traced ? null : lid)} title={traced ? "Bring the rest of the board back" : "Light up only what a change here could reach"}>
+        {traced ? "Show everything" : "Trace it on the board"}
+      </button>
+    </div>
   );
   let body;
   if (n) {
@@ -917,6 +945,7 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
               )),
           )}
         </dl>
+        {reach}
         <div className="ex-actions">
           {layerOf(n) && (
             <button className="secondary" onClick={() => onInside(layerOf(n))} title={`Open the ${LAYERS.find((l) => l.key === layerOf(n))?.label} layer: what's inside this part and its neighbours`}>
@@ -938,7 +967,15 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
     const canSwap = live && d.state !== "rejected" && d.over.length > 0;
     body = (
       <>
-        <div className="ex-kicker">You selected a decision</div>
+        {onStep ? (
+          <div className="ex-step" role="group" aria-label="Go through the decisions">
+            <button onClick={() => onStep(-1)} title="The decision before (←)" aria-label="The decision before">‹</button>
+            <span>Decision {onStep.at} of {onStep.of}</span>
+            <button onClick={() => onStep(1)} title="The next decision (→)" aria-label="The next decision">›</button>
+          </div>
+        ) : (
+          <div className="ex-kicker">You selected a decision</div>
+        )}
         <h3>
           <span className="ex-d">◇ D{d.n}</span> {d.title}
         </h3>
@@ -946,7 +983,7 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
           <span className="chip">{DSTATE_WORD[d.state] ?? cap(d.state)}</span>
           <span className={`chip ex-proof pf-${d.proof ?? "pending"}`}>{PROOF_WORD[d.proof] ?? "Not tested yet"}</span>
         </div>
-        <p className="ex-help">A technical choice the agent made. Keep it, swap it for another option, or ask why: the plan changes to match.</p>
+        {help && <p className="ex-help">A technical choice the agent made. Keep it, swap it for another option, or ask why: the plan changes to match.</p>}
         <div className="ex-k">It chose</div>
         <p className="ex-chose">{d.chose}</p>
         {canSwap ? (
@@ -980,6 +1017,7 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
             <p>{d.verify}</p>
           </>
         )}
+        {reach}
         <div className="ex-actions">
           {live && <button className="secondary" onClick={() => onChallenge(d)}>Ask why</button>}
           {live && d.state !== "rejected" && <button className="secondary" onClick={onRemove}>Reject it</button>}
@@ -1031,43 +1069,27 @@ function Explain({ lid, model, live, onClose, onRename, onRemove, onAsk, onChall
   );
 }
 
-// What the colors mean, under the Pictures board (C4 and data flow draw their own key). Under the
-// database and sequence diagrams only the layers apply: they color those too.
+// What the colors mean, under the Pictures board (C4 and data flow draw their own key). The layers'
+// colors are on the Zoom into buttons, which are there in every view.
 const KEY = [["planned", "New"], ["built", "Exists"], ["building", "Being built"], ["verified", "Tested ✓"], ["failed", "Failed ✗"], ["live", "Shipped ★"]];
-function BoardKey({ model, layersOnly = false }) {
-  const layers = LAYERS.filter((l) => Object.values(model?.nodes ?? {}).some((n) => layerOf(n) === l.key));
+function BoardKey() {
   return (
     <div className="board-key" aria-label="Key" data-tour="key">
-      {!layersOnly && (
-        <>
-          <b>Key</b>
-          {KEY.map(([k, label]) => (
-            <span key={k}>
-              <i className="sw" style={{ borderColor: STATUS[k].stroke, background: STATUS[k].fill }} />
-              {label}
-            </span>
-          ))}
-          <span title="Its circle is its check: ? not run yet, ✓ passed, ✗ failed. It pulses while the work is in progress. Point at a ◇ to see the other parts it shapes.">
-            <i className="sw sw-dia" />
-            Decision, dashed until you approve
-          </span>
-          <span>
-            <i className="sw" style={{ borderColor: "#f08c00", background: "#fff4e6" }} />
-            Question for you
-          </span>
-        </>
-      )}
-      {layers.length > 0 && (
-        <span className="bk-layers" title="The plate behind each part: which layer it's in. Zoom into one to open it up.">
-          <b>Layers</b>
-          {layers.map((l) => (
-            <span key={l.key}>
-              <i className="sw sw-layer" style={{ borderColor: LAYER_COLOR[l.key].stroke, background: LAYER_COLOR[l.key].fill }} />
-              {l.label}
-            </span>
-          ))}
+      <b>Key</b>
+      {KEY.map(([k, label]) => (
+        <span key={k}>
+          <i className="sw" style={{ borderColor: STATUS[k].stroke, background: STATUS[k].fill }} />
+          {label}
         </span>
-      )}
+      ))}
+      <span title="Its circle is its check: ? not run yet, ✓ passed, ✗ failed. It pulses while the work is in progress. Point at a ◇ to see the other parts it shapes.">
+        <i className="sw sw-dia" />
+        Decision (dashed: not approved)
+      </span>
+      <span>
+        <i className="sw" style={{ borderColor: "#f08c00", background: "#fff4e6" }} />
+        Question for you
+      </span>
     </div>
   );
 }
@@ -1115,6 +1137,8 @@ function DecisionPulse({ api, ids }) {
 // own library drop, so the board gets the same sticker elements (stickerItems) and turns them into
 // edits as before. A drop pulls the glass down, so you can move it or Submit.
 const STICKER_SAYS = { why: "Asks it to explain", drop: "Asks it to drop that", keep: "Says leave it as is" };
+// What the tray, the glass's tab and the tools take from the board's edges, at its width (styles.css).
+const insetsFor = (editable, width) => (!editable ? { top: 12, right: 12, bottom: 48, left: 12 } : width > 760 ? { top: 62, right: 12, bottom: 84, left: 12 } : { top: width > 560 ? 50 : 88, right: 10, bottom: 56, left: 10 });
 function StickerTray({ onDropped }) {
   return (
     <div className="sticker-tray" data-tour="stickers" role="group" aria-label="Stickers: drag one onto a part or a decision">
@@ -1136,6 +1160,47 @@ function StickerTray({ onDropped }) {
         </span>
       ))}
       <span className="st-hint">drag onto a part or ◇</span>
+    </div>
+  );
+}
+
+// A replay's position, to drag: ticks are what you did, red ones a failed test run. Seeking applies the
+// recording up to there, so a drag settles before it seeks.
+function Scrubber({ tl, events, t, onSeek }) {
+  const end = events.at(-1)?.t || 1;
+  const [drag, setDrag] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const at = Math.min(drag ?? t, end);
+  const ticks = [...(tl?.you ?? []).map((y) => ({ t: y.t, k: "you", title: `You: ${y.label || y.kind}` })), ...(tl?.tests ?? []).filter((x) => x.ok === false).map((x) => ({ t: x.t, k: "bad", title: "A test run failed" }))];
+  return (
+    <div className="scrub">
+      <div className="scrub-bar">
+        {ticks.map((x, i) => (
+          <i key={i} className={`scrub-${x.k}`} style={{ left: `${(x.t / end) * 100}%` }} title={x.title} />
+        ))}
+        <input
+          type="range"
+          min={0}
+          max={end}
+          step={Math.max(1, Math.round(end / 400))}
+          value={at}
+          aria-label="Position in the replay"
+          aria-valuetext={`${fmt(at)} of ${fmt(end)}`}
+          onChange={(e) => {
+            const v = +e.target.value;
+            setDrag(v);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(async () => {
+              await onSeek(v);
+              setDrag(null);
+            }, 120);
+          }}
+        />
+      </div>
+      <span className="scrub-t">
+        {fmt(at)} / {fmt(end)}
+      </span>
     </div>
   );
 }
@@ -1267,6 +1332,43 @@ export default function App() {
     const el = e.currentTarget;
     requestAnimationFrame(() => el.setSelectionRange(v.length, v.length));
   };
+  // The box grows with what you type, up to a few lines. Enter sends; Shift+Enter starts a new line.
+  // ↑ and ↓ move within the text first, and browse what you sent before from its first and last line.
+  const askBox = useRef(null);
+  useEffect(() => {
+    const el = askBox.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [draft]);
+  const onAskKey = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      return e.currentTarget.form.requestSubmit();
+    }
+    const { value, selectionStart: a, selectionEnd: b } = e.currentTarget;
+    if ((e.key === "ArrowUp" && value.slice(0, a).includes("\n")) || (e.key === "ArrowDown" && value.slice(b).includes("\n"))) return;
+    browseHistory(e);
+  };
+  // The panel's width: drag its edge (or focus it and use the arrow keys); double-click for the usual one.
+  const [panelW, setPanelW] = useState(() => {
+    try {
+      return +localStorage.getItem("wb-panel") || null;
+    } catch {
+      return null;
+    }
+  });
+  const sizePanel = (w) => {
+    const next = w && Math.round(Math.max(320, Math.min(w, 680, window.innerWidth * 0.55)));
+    setPanelW(next);
+    try {
+      next ? localStorage.setItem("wb-panel", next) : localStorage.removeItem("wb-panel");
+    } catch {
+      /* private window: just this page */
+    }
+  };
+  const [finding, setFinding] = useState(false); // Find (⌘K) is open
+  const [seen, setSeen] = useState(() => new Set()); // decisions of this plan you've opened
   const [repo, setRepo] = useState("");
   // The board saved in the picked repo (whiteboard.zip), if any: { file, saved }.
   const [repoBoard, setRepoBoard] = useState(null);
@@ -1568,6 +1670,13 @@ export default function App() {
     s.board.tidyAnswers();
   }, []);
 
+  // Undo on one change in the list: the board goes back, and the list follows it.
+  const undoEdit = (d) => {
+    sessionRef.current?.board.revert(d);
+    clearTimeout(diffTimer.current);
+    runDiff();
+  };
+
   // Light up these logical ids' entries in Plan details, and bring the first into view.
   const showLinked = useCallback((lids) => {
     setSelLids(new Set(lids));
@@ -1621,6 +1730,14 @@ export default function App() {
         if (lids.some((l) => l.startsWith("node:"))) partOpens.current++;
         showLinked(lids);
         setBoardSel(lids);
+        const opened = lids.filter((l) => l.startsWith("decision:"));
+        // A ◇ you clicked: once the click is over, pan it (and the options beside it) out from under its card.
+        if (opened.length === 1)
+          setTimeout(() => {
+            const now = s.board.api.getAppState();
+            if (lastSel.current === sel && !now.selectedElementsAreBeingDragged && !now.editingTextElement && now.cursorButton !== "down") s.board.show(opened[0]);
+          }, 260);
+        if (opened.length) setSeen((v) => (opened.every((l) => v.has(l)) ? v : new Set([...v, ...opened])));
         // Restyling what the board draws does nothing (it's redrawn), so its style panel would only cover
         // the board; a sticker means what it says, whatever its colors.
         const scene = sel ? new Map(s.board.api.getSceneElements().map((e) => [e.id, e])) : null;
@@ -1668,7 +1785,7 @@ export default function App() {
     }
     flush();
   }
-  const openQuestions = Object.values(s?.board.model.questions ?? {}).filter((q) => q.state === "open").length;
+  const openQuestions = Object.values(s?.board.model.questions ?? {}).filter((q) => q.kind === "question" && q.state === "open").length;
   // What the panel shows of the log (Said): its words since the last thing you typed (not the task
   // itself), the latest error since you last did anything, and the line you opened.
   const lastYou = messages.findLastIndex((m) => m.role === "you");
@@ -1754,6 +1871,8 @@ export default function App() {
     setDecisions([]);
     setQuote(null);
     setClosed(new Set());
+    setSeen(new Set());
+    if (focus?.trace) chooseFocus(null);
   };
   const runDemo = () => {
     if (!s) return;
@@ -1973,7 +2092,7 @@ export default function App() {
               ? {
                   n: 2,
                   title: "Check the plan",
-                  text: `The drawing is its plan. Nothing is built until you approve.${openQuestions ? ` It left ${plural(openQuestions, "question")} for you in Plan details.` : ""} Click a ◇ to see other options; pull the glass down to change the drawing.`,
+                  text: `The drawing is its plan. Look through its decisions below${openQuestions ? `, answer ${openQuestions === 1 ? "its question" : `its ${openQuestions} questions`}` : ""}, then approve. To change the drawing, pull the glass down.`,
                 }
               : finishedRun || phase === "complete"
                 ? {
@@ -2062,6 +2181,129 @@ export default function App() {
     if (s?.board.deleteSelected()) return setToolHint(null);
     useTool("selection", "Click a part, an arrow or a ◇ first, then Remove. (The Delete key works too.)");
   };
+
+  // ---- getting around: select something from anywhere, step through the decisions, trace, find ----
+  // Its place on the Architecture board, selected there, so its card opens.
+  const openOnBoard = (lid) => {
+    if (!s) return;
+    showView("board");
+    if (readOnlyDiagram) chooseDiagram(styleRef.current);
+    if (!tour) s.board.hideTips(); // you're past what the coach circled
+    s.board.select(lid);
+  };
+  const steps = allDecisions.filter((d) => d.state !== "rejected").sort((a, b) => a.n - b.n);
+  const stepTo = (by) => {
+    if (!steps.length) return;
+    const i = steps.findIndex((d) => selected === `decision:${d.id}`);
+    const to = i === -1 ? steps.find((d) => !seen.has(`decision:${d.id}`)) ?? steps[0] : steps[(i + by + steps.length) % steps.length];
+    openOnBoard(`decision:${to.id}`);
+  };
+  const stepAt = steps.findIndex((d) => selected === `decision:${d.id}`);
+  const onStep = steps.length > 1 && stepAt !== -1 ? Object.assign((by) => stepTo(by), { at: stepAt + 1, of: steps.length }) : null;
+  const traceIt = (lid) => {
+    if (lid) openOnBoard(lid);
+    chooseFocus(lid ? { trace: lid } : null);
+  };
+  const traced = focus?.trace && model ? impactOf(model, focus.trace) : null;
+  if (traced) traced.count = traced.reach.length + (traced.lid.startsWith("node:") ? 0 : traced.roots.length);
+  // What the board floats over its edges, so framing the drawing keeps clear of it.
+  if (s) s.board.insets = insetsFor(editable, s.board.api.getAppState().width);
+
+  const lastTest = (tl?.tests ?? []).filter((k) => k.ok != null).at(-1) ?? null;
+  const saveText = (name, body) => {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type: "text/markdown" })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const flash = (v) => (setExported(v), setTimeout(() => setExported(null), 1800));
+  const copySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(prSummary({ model, changes: s.board.changes, commits: s.commits, lastTest, review: review || null }));
+      flash("ok");
+    } catch (e) {
+      console.warn("Copy failed", e); // no clipboard access
+      flash("failed");
+    }
+  };
+  const saveRecords = () => {
+    const slug = (project || "board").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+    saveText(`${slug || "board"}-decisions.md`, decisionRecords(model, { date: new Date(recording?.startedAt ?? Date.now()).toLocaleDateString("en-CA") }));
+  };
+
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const findKeys = mac ? "⌘K" : "Ctrl K";
+  // Everything Find offers. `first`: listed before you type anything.
+  const findList = () => {
+    if (!s) return [];
+    const act = (glyph, label, run, o = {}) => ({ key: `do:${label}`, kind: "", glyph, label, run, ...o });
+    const goTo = (it) => {
+      const [k, v] = it.lid.split(/:(.*)/s);
+      if (k === "flow") return showView("board"), chooseFocus({ flow: v });
+      if (k === "table") return showView("board"), chooseDiagram("er");
+      if (k === "file") {
+        const owner = Object.values(model.nodes).find((n) => n.diff?.files.includes(v));
+        return reveal(document.getElementById(`plan-code:${owner?.id ?? "unowned"}`), "start");
+      }
+      openOnBoard(it.lid);
+    };
+    const onBoard = findItems(model, { changes: s.board.changes }).map((it) => ({ ...it, run: () => goTo(it), first: it.kind === "Question" && it.sub === "Open" && !replayMode }));
+    const has = nodeCount > 0;
+    const doing = [
+      reviewing && steps.length > 0 && act("◇", "Go through the decisions", () => stepTo(1), { first: true, sub: `${steps.length} to look at` }),
+      reviewing && act("✓", decisions.length ? "Approve with changes" : "Approve plan & build", approve, { first: true }),
+      has && !reviewing && steps.length > 0 && act("◇", "Go through the decisions", () => stepTo(1), { first: true, keys: "← →" }),
+      act("⛶", "Fit board to screen", () => s.board.fit(true), { first: true, keys: "Shift 1" }),
+      messages.length > 0 && !replayMode && act("✎", "Message the agent", () => document.getElementById("ask")?.focus(), { first: true, keys: "/" }),
+      act("▢", "Show Architecture", () => showView("board"), { words: "tab board" }),
+      act("◇", "Show Reasoning", () => showView("why"), { words: "tab why" }),
+      act("≡", "Show Timeline", () => showView("timeline"), { words: "tab history" }),
+      ...(has ? DIAGRAMS.map((d) => act("✐", `Draw as ${d.label}`, () => (showView("board"), chooseDiagram(d.key)), { words: d.title })) : []),
+      ...(has ? openableLayers(model).map((l) => act("+", `Zoom into ${l.label}`, () => (showView("board"), chooseInside(l.key)), { words: "layer" })) : []),
+      has && (inside || focus) && act("▢", "Show the whole system", () => (chooseInside(null), chooseFocus(null)), { first: true }),
+      has && act("⧉", "Copy PR summary", copySummary, { first: true, words: "pull request export markdown" }),
+      has && act("⤓", "Download decision records", saveRecords, { words: "adr export markdown" }),
+      has && act("⧉", "Copy Mermaid", () => exportView("mermaid"), { words: "export" }),
+      has && act("⤓", "Download PNG", () => exportView("png"), { words: "export image" }),
+      has && act("⤓", "Download SVG", () => exportView("svg"), { words: "export image" }),
+      messages.length > 0 && act("⤓", "Download the log", downloadLog, { words: "export markdown" }),
+      act("⚑", "Take the tour", takeTour, { first: true, words: "help tutorial" }),
+    ].filter(Boolean);
+    return [...doing, ...onBoard].sort((a, b) => (b.first && b.kind === "Question" ? 1 : 0) - (a.first && a.kind === "Question" ? 1 : 0));
+  };
+
+  // Keys: ⌘K finds, / goes to the message box, ← → step through the decisions while one is open
+  // (and the glass is up: with it down they move what's selected), Esc ends a trace.
+  const keys = useRef(null);
+  keys.current = (e) => {
+    const k = e.key.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k === "k") {
+      if (tour) return;
+      e.preventDefault();
+      e.stopPropagation();
+      return setFinding((v) => !v);
+    }
+    if (finding || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable], [role=separator]")) return;
+    const take = (fn) => (e.preventDefault(), e.stopPropagation(), fn());
+    if (e.shiftKey && e.code === "Digit1") return take(() => s?.board.fit(true));
+    if (k === "/" && !replayMode) return take(() => askBox.current?.focus());
+    if (onStep && boardView === "board" && !readOnlyView && (glassUp || replayMode) && !e.shiftKey && (k === "arrowleft" || k === "arrowright")) return take(() => stepTo(k === "arrowleft" ? -1 : 1));
+    if (k === "escape" && focus?.trace) return take(() => traceIt(null));
+  };
+  useEffect(() => {
+    const on = (e) => keys.current(e);
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, []);
+
+  // The browser tab says where the run is, so you can work elsewhere until it needs you.
+  const tabTitle = [
+    replayMode ? "Replay" : permission ? "❗ Allow a command?" : reviewing && !tour ? "⏸ Plan ready" : review ? "✓ Done" : st.busy ? `… ${PHASES.find((p) => p.key === phase)?.label ?? "Working"}` : null,
+    project,
+    "Agent Whiteboard",
+  ].filter(Boolean).join(" · ");
+  useEffect(() => {
+    document.title = tabTitle;
+  }, [tabTitle]);
 
   // ---- the guided tour: the demo as a lesson that waits for you at each step ----
   // What the tour's steps check (tour.js): the run's state and what you've done so far.
@@ -2225,8 +2467,15 @@ export default function App() {
       const d = Object.values(m.decisions).filter((x) => x.state !== "rejected").sort((x, y) => x.n - y.n)[0];
       const q = Object.values(m.questions).find((x) => x.state === "open");
       b.showTips([d && { lid: `decision:${d.id}` }, q && { lid: `question:${q.id}` }].filter(Boolean));
-      if (b.tips) b.fit(true);
     } else if (!want && b.tips) b.hideTips();
+  });
+  // The first time a plan is ready, frame all of it: it was drawn on a grid sized for a bigger one.
+  const framed = useRef(false);
+  if (!messages.length || st.busy && phase === "planning") framed.current = false;
+  useEffect(() => {
+    if (!s || framed.current || !reviewing || !editable) return;
+    framed.current = true;
+    s.board.fit(true);
   });
 
   const playIcon = replayMode
@@ -2243,7 +2492,8 @@ export default function App() {
     : "Scripted demo. To run a real agent, set AGENT_KEY (Anthropic), AGENT_URL (any other model) or AGENT_ENGINE (another coding agent) in .env.local and restart the dev server.";
 
   return (
-    <div className="app" data-theme={theme}>
+    <div className="app" data-theme={theme} style={panelW ? { "--panel-w": `${panelW}px` } : undefined}>
+      {finding && <FindBox items={findList()} onClose={() => setFinding(false)} />}
       {tourAt && (
         <TourSpotlight targets={tourAt.dom} spots={tourAt.spot} center={tourAt.place === "center"} note={tourNote}>
           <TourCard
@@ -2281,6 +2531,27 @@ export default function App() {
         </TourSpotlight>
       )}
       <aside className="agent" data-tour="panel">
+        <div
+          className="panel-edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Panel width"
+          aria-valuemin={320}
+          aria-valuemax={680}
+          aria-valuenow={panelW ?? 430}
+          tabIndex={0}
+          title="Drag to resize the panel; double-click to reset"
+          onDoubleClick={() => sizePanel(null)}
+          onKeyDown={(e) => {
+            const by = { ArrowLeft: 24, ArrowRight: -24 }[e.key];
+            if (by) e.preventDefault(), sizePanel(e.currentTarget.parentElement.offsetWidth + by);
+          }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && sizePanel(window.innerWidth - e.clientX)}
+        />
         <header className="top">
           <div className="titlebar">
             <div className="brand">
@@ -2354,7 +2625,7 @@ export default function App() {
                   <Sentences key={answering.id} items={reply} receipts={receipts} />
                 </Said>
               )}
-              {review && <ReviewCard rows={review} onGo={goReview} />}
+              {review && <ReviewCard rows={review} onGo={goReview} onCopy={copySummary} copied={exported} />}
               <PlanView
                 model={s.board.model}
                 phase={phase}
@@ -2466,6 +2737,7 @@ export default function App() {
                   Recorded {when(recording?.startedAt)} in {recording?.repo?.split("/").pop()}. This is a recording, so nothing here reaches an agent.
                 </span>
               </div>
+              {s.replay && <Scrubber tl={tl} events={s.replay.events} t={s.replayT} onSeek={(t) => s.seekReplay(t)} />}
               <div className="rb-actions">
                 {st.replaying && (
                   <button className="secondary" onClick={() => replay(recording.id, { instant: true })}>
@@ -2514,11 +2786,24 @@ export default function App() {
               </div>
               {decisions.length > 0 ? (
                 <>
-                  <EditList decisions={decisions} />
+                  <EditList decisions={decisions} onUndo={undoEdit} />
                   <p>Revise plan: it redraws the plan with your changes and asks again. Approve with changes: it builds with them.</p>
                 </>
               ) : (
-                <p>Change anything first (on the board, or in Plan details), or approve to start building. Nothing is built until you approve.</p>
+                <p>Nothing is built until you approve. Change anything first, on the board or here.</p>
+              )}
+              {steps.length > 0 && (
+                <div className="walk" role="group" aria-label="The plan's decisions">
+                  {steps.map((d) => {
+                    const lid = `decision:${d.id}`;
+                    return (
+                      <button key={d.id} className={`walk-d ${seen.has(lid) ? "seen" : ""} ${selected === lid ? "on" : ""}`} onClick={() => openOnBoard(lid)} title={`${d.title}: ${d.chose}${seen.has(lid) ? " (looked at)" : ""}`}>
+                        D{d.n}
+                      </button>
+                    );
+                  })}
+                  <span className="walk-n">{steps.every((d) => seen.has(`decision:${d.id}`)) ? "All looked at" : `${steps.filter((d) => seen.has(`decision:${d.id}`)).length} of ${steps.length} looked at`}</span>
+                </div>
               )}
               <div className="gate-actions">
                 {decisions.length > 0 && (
@@ -2536,7 +2821,7 @@ export default function App() {
               <div className="ph">
                 Your changes <span className="count">{decisions.length}</span>
               </div>
-              <EditList decisions={decisions} />
+              <EditList decisions={decisions} onUndo={undoEdit} />
               <button className="primary" onClick={sendEdits} title={st.busy ? "Sent when the agent finishes this step" : "Send to the agent"}>
                 Submit{st.busy ? " ⏳" : ""}
               </button>
@@ -2544,7 +2829,7 @@ export default function App() {
           ) : awaitingTask ? null : (
             <p className="hint">
               {/* One ask at a time: while the tour runs, its card is it. */}
-              {!tour && <><b>Steer from the board:</b> use Edit the plan above it, click a ◇ to pick another option, or drop a sticker on a part. Then Submit.</>}
+              {!tour && <><b>Steer from the board:</b> use the tools at its foot, click a ◇ to pick another option, or drop a sticker on a part. Then Submit.</>}
               {agentMode && lastRun && (s?.result || s?.carriesOn) && (
                 <span className="after-run">
                   <button className="linkish" onClick={() => replay(lastRun)}>
@@ -2558,15 +2843,17 @@ export default function App() {
             </p>
           )}
           <form className="ask" onSubmit={sendChat} hidden={replayMode}>
-            <input
+            <textarea
+              ref={askBox}
+              rows={1}
               id="ask"
               value={draft}
               onChange={(e) => {
                 history.current.reset();
                 setDraft(e.target.value);
               }}
-              onKeyDown={browseHistory}
-              title="↑ and ↓ bring back what you typed before"
+              onKeyDown={onAskKey}
+              title="Enter sends, Shift+Enter starts a new line. ↑ and ↓ bring back what you typed before."
               placeholder={awaitingTask || s?.answered ? "Ask about the code, or describe a change…" : reviewing ? "Ask for changes to the plan…" : s?.carriesOn ? "What's next? A new session starts from this board…" : "Tell the agent something…"}
             />
             <button type="submit" disabled={!draft.trim()}>
@@ -2649,6 +2936,13 @@ export default function App() {
                 </div>
                 <button onClick={() => exportView("svg")}>Download SVG</button>
                 <button onClick={() => exportView("png")}>Download PNG</button>
+                <span className="vi-head">Write-up</span>
+                <button onClick={copySummary} title="The goal, decisions with their proof, the diagram and what changed, as Markdown">
+                  Copy PR summary
+                </button>
+                <button onClick={saveRecords} title="One record per decision (ADR style): context, choice, options not taken, check">
+                  Download decision records
+                </button>
               </div>
             </details>
           )}
@@ -2657,6 +2951,9 @@ export default function App() {
               <span aria-hidden="true">+</span> Pin this view
             </button>
           )}
+          <button className="lens-pin find-open" onClick={() => setFinding(true)} disabled={!!tour} title="Find anything on the board, or do something by typing it">
+            Find <kbd>{findKeys}</kbd>
+          </button>
           <span className="ct-hint">
             {tour
               ? null
@@ -2712,55 +3009,11 @@ export default function App() {
               </button>
               {openableLayers(model).map((l) => (
                 <button key={l.key} className={`lens ${inside === l.key ? "on" : ""}`} aria-pressed={inside === l.key} onClick={() => chooseInside(l.key)} title={`Open the ${l.label} layer in place: what its parts are made of`}>
+                  <i className="sw-layer" style={{ borderColor: LAYER_COLOR[l.key].stroke, background: LAYER_COLOR[l.key].fill }} />
                   {l.label}
                 </button>
               ))}
             </div>
-          </div>
-        )}
-        {editable && (
-          // Always there while the plan is editable, glass up or down, so neither the glass switch
-          // (first, a fixed width) nor the board below moves when you flip it. A tool pressed with
-          // the glass up pulls it down first, like Rename on a card.
-          <div className="edit-bar" role="toolbar" aria-label="Edit the plan">
-            <button
-              className={`glass-toggle ${glassUp ? "up" : "down"}`}
-              data-tour="glass"
-              aria-pressed={!glassUp}
-              onClick={glassUp ? lowerGlass : raiseGlass}
-              title={glassUp ? "Pull the glass down to move, rename, remove or add things, then Submit" : "Back to looking: your changes stay in the list until you Submit"}
-            >
-              <span aria-hidden="true">{glassUp ? "⇣" : "⇡"}</span> {glassUp ? "Pull down to edit" : "Glass back up"}
-            </button>
-            <span className="eb-label">Edit the plan:</span>
-            <button onClick={() => (lowerGlass(), useTool("selection", null))} title="Select, move and double-click things on the board">
-              <ToolIcon name="select" />
-              Select
-            </button>
-            <button onClick={() => (lowerGlass(), toolRename())} title="Rename the selected part (or double-click any name)">
-              <ToolIcon name="rename" />
-              Rename
-            </button>
-            <button onClick={() => (lowerGlass(), useTool("rectangle", "Draw a box on the board, then type its name."))} title="Ask for a new part: draw a box and name it">
-              <ToolIcon name="add" />
-              Add a part
-            </button>
-            <button onClick={() => (lowerGlass(), useTool("arrow", "Drag from one part to another."))} title="Ask for a new connection: draw an arrow between two parts">
-              <ToolIcon name="connect" />
-              Connect
-            </button>
-            <button onClick={() => (lowerGlass(), toolRemove())} title="Remove the selected part or connection, or reject the selected ◇ decision">
-              <ToolIcon name="remove" />
-              Remove
-            </button>
-            <button onClick={() => (lowerGlass(), useTool("text", "Click an empty spot and type a note, like “English PDFs only”."))} title="Add a note that narrows what it builds">
-              <ToolIcon name="note" />
-              Add a note
-            </button>
-            <button className={`eb-tools ${tools ? "on" : ""}`} aria-pressed={tools} onClick={() => (tools || lowerGlass(), toggleTools())} title="Show or hide Excalidraw's full drawing tools">
-              <ToolIcon name="tools" />
-              Drawing tools
-            </button>
           </div>
         )}
         <div className="canvases" data-tour="board">
@@ -2776,6 +3029,62 @@ export default function App() {
               <div className={`glass ${glassUp ? "up" : "down"}`} aria-hidden="true">
                 <span className="glass-glint" />
               </div>
+            )}
+            {editable && (
+              // The glass's pull tab and the tools float on the board, so the drawing keeps the height.
+              // A tool pressed with the glass up pulls it down first, like Rename on a card.
+              <>
+                <button
+                  className={`glass-toggle ${glassUp ? "up" : "down"}`}
+                  data-tour="glass"
+                  aria-pressed={!glassUp}
+                  onClick={glassUp ? lowerGlass : raiseGlass}
+                  title={glassUp ? "Pull the glass down to move, rename, remove or add things, then Submit" : "Back to looking: your changes stay in the list until you Submit"}
+                >
+                  <span aria-hidden="true">{glassUp ? "⇣" : "⇡"}</span> {glassUp ? "Pull down to edit" : "Glass back up"}
+                </button>
+                <div className="edit-bar" role="toolbar" aria-label="Edit the plan">
+                <button onClick={() => (lowerGlass(), useTool("selection", null))} title="Select, move and double-click things on the board">
+                  <ToolIcon name="select" />
+                  Select
+                </button>
+                <button onClick={() => (lowerGlass(), toolRename())} title="Rename the selected part (or double-click any name)">
+                  <ToolIcon name="rename" />
+                  Rename
+                </button>
+                <button onClick={() => (lowerGlass(), useTool("rectangle", "Draw a box on the board, then type its name."))} title="Ask for a new part: draw a box and name it">
+                  <ToolIcon name="add" />
+                  Add part
+                </button>
+                <button onClick={() => (lowerGlass(), useTool("arrow", "Drag from one part to another."))} title="Ask for a new connection: draw an arrow between two parts">
+                  <ToolIcon name="connect" />
+                  Connect
+                </button>
+                <button onClick={() => (lowerGlass(), toolRemove())} title="Remove the selected part or connection, or reject the selected ◇ decision">
+                  <ToolIcon name="remove" />
+                  Remove
+                </button>
+                <button onClick={() => (lowerGlass(), useTool("text", "Click an empty spot and type a note, like “English PDFs only”."))} title="Add a note that narrows what it builds">
+                  <ToolIcon name="note" />
+                  Add note
+                </button>
+                <button className={`eb-tools ${tools ? "on" : ""}`} aria-pressed={tools} onClick={() => (tools || lowerGlass(), toggleTools())} title="Show or hide Excalidraw's full drawing tools">
+                  <ToolIcon name="tools" />
+                  Draw
+                </button>
+                </div>
+              </>
+            )}
+            {traced && (
+              <p className="trace-note" role="status">
+                <span>
+                  <b>{traced.title}</b> could reach {traced.count ? plural(traced.count, traced.lid.startsWith("node:") ? "other part" : "part") : "no other part"}
+                  {traced.decisions.length > 0 && ` and ${plural(traced.decisions.length, "decision")}`}
+                </span>
+                <button className="linkish" onClick={() => traceIt(null)}>
+                  Show everything
+                </button>
+              </p>
             )}
             {editable && <StickerTray onDropped={lowerGlass} />}
             {toolHint && editable && (
@@ -2798,6 +3107,10 @@ export default function App() {
                 onOpen={(lid) => focusInPlan([lid])}
                 onCode={(id) => goReview(`code:${id}`)}
                 onInside={chooseInside}
+                onStep={onStep}
+                help={tips || !!tour}
+                onTrace={traceIt}
+                traced={focus?.trace === selected}
                 onAnswer={(q, text) => s.answerQuestion(q, text)}
                 onConfirm={(q) => s.confirmAssumption(q)}
                 onCorrect={(q) => prefill(`About A${q.n} (${q.text}): `)}
@@ -2872,7 +3185,7 @@ export default function App() {
               />
             ))}
         </div>
-        {boardView === "board" && (diagram === "pictures" || readOnlyDiagram) && nodeCount > 0 && <BoardKey model={model} layersOnly={readOnlyDiagram} />}
+        {boardView === "board" && diagram === "pictures" && nodeCount > 0 && <BoardKey />}
       </main>
     </div>
   );

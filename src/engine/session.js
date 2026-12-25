@@ -342,6 +342,7 @@ export class Session {
     this.transcript.clear();
     this.board.reset();
     this.logOp(null);
+    this.board.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }); // the last run's card closes with it
     await this.board.init();
     if (g !== this.gen) return false;
     this.drawTimeline();

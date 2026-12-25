@@ -14,9 +14,24 @@ The board is pictures, not prose. Components are hand-drawn pictograms (browser 
 
 The board takes the left of the window and the panel the right. Everything around the board has one look: paper, ink for text, outlines and hard shadows, one orange for actions, Bricolage Grotesque for headings and Figtree for reading. The boards themselves stay Excalidraw's hand-drawn sketch.
 
-- **Above the board:** the project and its four phases; the tabs (**Architecture**, **Reasoning**, **Timeline**) with **Flows & export** and **+ Pin this view**; **Draw as** and **Zoom into**; and **Edit the plan**, with the glass switch first. While the plan is editable, the sticker tray sits at the board's top right. The color key runs along the bottom.
+- **Above the board:** the project and its four phases; the tabs (**Architecture**, **Reasoning**, **Timeline**) with **Flows & export**, **+ Pin this view** and **Find**; then **Draw as** and **Zoom into**, whose buttons carry the layers' colors.
+- **On the board**, while the plan is editable: the glass's pull tab at the top left, the sticker tray at the top right, and the tools at the foot. The color key runs along the bottom.
 - **The panel's title bar:** a **Demo**, **Agent** or **Replay** badge (hover it to see the model and where it runs), then play or pause (■ stops a live agent), ↺ to start over, the speed (1×, 2×, 4×; not for a live agent), ⛶ to fit the board and ⇩ to download the log. With tips hidden, a flag (the tour) and **?** (tips) join them. Under the bar, a status line says what the agent is doing right now.
 - **The panel, top to bottom:** the coach; the agent's latest reply (**Its reply**) or why it stopped (**⚠ It stopped**); the review, when a run ends; then **Plan details**: the goal, what's waiting **For you**, and closed sections you open (Architecture, Connections, Data model, Flows, Code, Steps, Decisions), each with its count. The plan gate and command prompts sit at the bottom, above the message box; in the box, ↑ and ↓ bring back what you typed before (tasks and messages, kept in this browser).
+
+- **Between the two:** drag the panel's edge to resize it (arrow keys work once it has focus), double-click for the usual width. It's remembered in this browser.
+- **The browser tab** says where the run is ("⏸ Plan ready", "❗ Allow a command?", "✓ Done"), so you can work elsewhere until it needs you.
+
+## Getting around
+
+![A trace: what a change to the Vector index could reach stays lit, the rest fades](../screenshots/getting-around/1-trace.png)
+
+- **Find** (⌘K, or Ctrl K): type to go to a part, decision, question, connection, flow, table or changed file, or to do anything the buttons do. It looks in the details too, so "pinecone" finds the decision that turned it down. Before you type, it lists open questions and the main actions with their keys.
+- **Go through the decisions.** The plan gate has a button per decision and counts the ones you've opened. On a decision's card, **‹** **›** or ← → step to the next (the arrow keys work while the glass is up; with it down they move what's selected).
+- **Trace.** **If it changes**, on a part's or decision's card, names what a change there could reach, and **Trace it on the board** fades everything else. A change travels back along a link to the caller, and forward along an async one to whoever reads the messages; a decision also reaches the decisions built on it. It follows the links drawn on the board, not the code.
+- **Undo.** Each change waiting to be sent has its own **Undo**, which puts that one thing back as the agent drew it and leaves the others.
+- **The message box** grows as you type: Enter sends, Shift+Enter starts a new line.
+- **Keys:** ⌘K / Ctrl K finds, **/** goes to the message box, Shift 1 fits the board, Esc ends a trace.
 
 ## Take the tour
 
@@ -32,8 +47,8 @@ The app walks a newcomer through a run without hiding anything. **Hide tips** tu
 
 - **Coach.** A yellow card at the top of the panel says which step you're on (Describe → Plan → Build → Check) and what to do now, in a sentence or two.
 - **Tips on the board.** The first time a plan waits for you, orange circles ring its first decision and its first open question; the coach card says what to do with them, so there's one ask at a time. A click inside a circle reaches what it circles; they go once you approve. They're never exported or sent to the agent.
-- **Glass.** The board sits behind glass: clicks explain, nothing moves. **Pull down to edit** (first in Edit the plan, above the board) lowers it and becomes **Glass back up**, in the same spot; **Submit** sends your changes and puts the glass back. Any Edit the plan button, and Use this, Rename and Remove on a card, pull it down for you.
-- **Edit the plan.** A toolbar with words above the board: Select, Rename, Add a part, Connect, Remove, Add a note. Each picks the matching Excalidraw tool and says what to do next; the gestures (double-click, Delete, drawing) still work. Excalidraw's full toolbar is behind **Drawing tools**.
+- **Glass.** The board sits behind glass: clicks explain, nothing moves. **Pull down to edit** (a tab at the top of the board) lowers it and becomes **Glass back up**, in the same spot; **Submit** sends your changes and puts the glass back. Any tool, and Use this, Rename and Remove on a card, pull it down for you.
+- **Edit the plan.** The tools at the foot of the board: Select, Rename, Add part, Connect, Remove, Add note. Each picks the matching Excalidraw tool and says what to do next; the gestures (double-click, Delete, drawing) still work. **Draw** shows Excalidraw's full toolbar and its style panel.
 - **Click to explain.** Select a part, a ◇, an arrow or a question and a card says what it is in plain words (what a service is, its status, routes, files, decisions, connections), with its actions as buttons: Rename, Remove, Ask about it, See the code; for a decision, **Use this** on each option, Ask why and Reject it; for a question, its answers.
 - **Plain words.** Symbols come with a word: receipts read "✓ checked", "✗ not true", "? can't tell"; each section of **Plan details** shows its count, and a bell on Decisions counts the ones to look at (not approved yet, changed, or failed their check); a key under the Pictures board says what the colors mean; a command prompt says what the command is for and why you're asked.
 
@@ -75,6 +90,8 @@ The bar above the board shows the same plan other ways:
 
 - **Show a flow**: the path a request takes, its steps numbered on the arrows and listed in a card. In Sequence it picks the flow.
 - **Export** what the board shows: **Copy Mermaid** (each view has its Mermaid form: flowcharts, `erDiagram`, `sequenceDiagram`, and a flowchart with a subgraph per component for a layer; GitHub renders them in a README or PR), **Download SVG** or **Download PNG**, with a title. The SVG and PNG come **Clean** by default: straight lines, solid shapes and a plain font, for slides and docs, without the stickers, their answers, and the tape and pins that only mean something on the live board. **Sketch** gives the hand-drawn look of the board instead. The choice is remembered.
+- **Copy PR summary** (also on the Review card): the goal, a table of decisions with their proof, the diagram as Mermaid, what changed per part, the last test run, and what's worth a look, as Markdown. A check that never ran says "Not checked".
+- **Download decision records**: one record per decision, ADR style (status, context, decision, options not taken, check), rejected ones included, in one Markdown file.
 
 ![The Pictures view exported Clean: the same pictograms, layer plates, decisions and status badges, with straight lines and a plain font](../screenshots/views/5-exported-clean-png.png)
 
@@ -267,6 +284,8 @@ Every run is saved in `recordings/` (git-ignored) while it happens:
 
 The start screen lists the six newest saved boards. **Replay** plays a run back on the board at its own rhythm (long waits are shortened, and pause and speed work as usual). **Open** jumps straight to the finished board. **Decisions** opens the decision log. A finished live run also links to its replay and decision log.
 
+**A saved run plays with a scrubber** at the bottom of the panel: drag it to any moment. Its ticks are what you did, the red ones a failed test run.
+
 **The board is a living document.** **Done** on a saved run keeps its board (played to the end) instead of clearing it. With an API key, whatever you send next (a message, board edits, a sticker) starts a new session on that board: the server rebuilds the board for itself from the saved run, gives the agent that run's decision log as its handover (plus the board as it is now), and records the new run as carrying on from it (`from` in its recording, "Carries on from" in its decision log). The agent keeps the parts, decisions and ids and changes what the new task needs; new decisions continue the numbering. Replaying or opening the new run starts from the board it carried on from, all the way back. A live run whose agent has stopped (idle, ■, or an error) carries on the same way. ↺ still starts over from an empty board.
 
 **The board lives in the repo, too.** At the end of every turn the server saves the board in the repo it's about, as `whiteboard.zip` at its root: the run and every run it carried on from (the same files as `recordings/`), plus the latest decision log as `decisions.md`, readable without the app. It isn't counted as the agent's change. Commit it, and whoever opens the repo next starts from the same board: when you pick a repo, the start screen says whether it has one. With one, your task carries on from it (**Open it** shows it first); the zip's runs become saved runs on your machine. Without one, the agent first maps the code as it is onto the board (every component that matters, their connections, the parts inside, the main flows, the tables, and the architectural choices already in the code, as accepted decisions with their evidence), then plans your task on that map in the same turn. **Just map it** draws the map with no task: no plan to approve, and the task you type next goes to the same session. `AGENT_BOARD_FILE` names another file, or `off` turns all of this off.
@@ -307,6 +326,9 @@ Claude's run loads the repo's project settings and `CLAUDE.md`, not your global 
 | `src/engine/claims.js` | Receipts: finds checkable claims in the agent's sentences (and questions or assumptions said in passing) and checks them against the run's record |
 | `src/engine/review.js` | The end-of-run review card: what needs a look, and where; and the red-pen marks for the board |
 | `src/engine/explode.js` | A layer opened up in place: what each component bursts into, where the pieces go, their icons |
+| `src/engine/find.js`, `src/Find.jsx` | Find: what can be found and how it's ranked, and the box itself |
+| `src/engine/impact.js` | What a change to a part or a decision could reach, along the board's links |
+| `src/engine/report.js` | The PR summary and the decision records |
 | `src/engine/stickers.js` | The steering stickers: what a dropped sticker lands on, and the edit it makes |
 | `src/engine/tour.js` | The guided tour as pure functions: the steps, when each is done, where it points, when the demo waits for you |
 | `src/engine/spotlight.js`, `src/Tour.jsx` | The tour on screen: the dim with the step's part lit, and its card popped out beside it |
@@ -316,6 +338,7 @@ Claude's run loads the repo's project settings and `CLAUDE.md`, not your global 
 | `src/engine/parser.js`, `player.js`, `src/agent/script.js`, `replies.js` | The scripted demo (inline `<board/>` tags typed out at reading pace) |
 | `scripts/make-sandbox.mjs` | Creates the sample repo |
 | `scripts/tour-check.cjs` | Takes the tour end to end in headless Chromium (Playwright) with screenshots, then checks the plain demo is unchanged |
+| `scripts/steer-check.cjs` | Steering and getting around, end to end: every kind of change undone, Find, stepping, tracing, a dragged sticker, the PR summary, a replay's scrubber, a recording through the live-agent path, small windows |
 | `test/*.test.js` | `npm test`: the Timeline over the sample runs in `fixtures/recordings/`, claims and receipts, the review card, stickers and the red pen, the tour's steps, the views and their Mermaid exports, the decision log's diagrams, git change tracking on a throwaway repo, picking the repo (folder listing, git URLs, clones from a throwaway repo), a layer opened up in place, where the tour's card goes, the downloaded log, carrying on from a saved board, the board's MCP server, and the runs API refusing cross-site POSTs. The Codex end-to-end tests run only with `CODEX_BIN` set |
 
 Board ops (`update_board` tool and demo tags alike): `project`, `phase`, `task`, `node` (with `layer`), `part`, `edge`, `flow`, `table`, `decision`, `question`, `assumption`, `status`, `rename`, `note`, `remove`, `unlink`, `adopt`, `adopt-edge`, `adopt-note`. See `Board.apply()`. The demo's script also uses `diff` and `run` to stand in for what a live run gets from git and the test runner, and `ask` (a command prompt) and `tour` (a checkpoint) that only do something during the tour.
