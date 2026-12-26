@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The board saved in the repo it's about: whiteboard.zip at the repo's root (AGENT_BOARD_FILE names
 // another file, or "off"). Commit it and whoever opens the repo next gets the board, its decisions
 // and its history. Inside:

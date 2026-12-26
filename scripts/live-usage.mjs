@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // A live run's token usage, from the agent's own transcript: one entry per API request, with its
 // usage. Priced at Opus 5.5 with each cache write at its own lifetime's rate, it matches the
 // Agent SDK's total_cost_usd for the run (printed side by side as a check).

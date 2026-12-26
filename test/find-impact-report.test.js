@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Find's ranking, what a change could reach, and the run written up (PR summary, decision records).
 import { test } from "node:test";
 import assert from "node:assert/strict";

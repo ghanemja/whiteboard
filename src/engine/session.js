@@ -1,12 +1,13 @@
-import { describeOp } from "./caption";
-import { createStreamParser } from "./parser";
-import { Player } from "./player";
-import { Transcript } from "./transcript";
-import { buildChatReply, buildEditsReply } from "../agent/replies";
-import { controlRun, followRun, loadChain, openRepoBoard, replyBoard, startRun } from "../agent/live";
-import { BUILD_SCRIPT, DEMO_CHANGES, PLAN_SCRIPT } from "../agent/script";
-import { areaOf, describeEdit, gist } from "./timeline";
-import { receipt } from "./claims";
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+import { describeOp } from "./caption.js";
+import { createStreamParser } from "./parser.js";
+import { Player } from "./player.js";
+import { Transcript } from "./transcript.js";
+import { buildChatReply, buildEditsReply } from "../agent/replies.js";
+import { controlRun, followRun, loadChain, openRepoBoard, replyBoard, startRun } from "../agent/live.js";
+import { BUILD_SCRIPT, DEMO_CHANGES, PLAN_SCRIPT } from "../agent/script.js";
+import { areaOf, describeEdit, gist } from "./timeline.js";
+import { receipt } from "./claims.js";
 
 // Replays keep the run's rhythm but don't sit through long waits (thinking, or someone deciding).
 const REPLAY_MAX_GAP = 1500;
@@ -32,10 +33,7 @@ export class Session {
   constructor({ board, onChange }) {
     this.board = board;
     this.onChange = onChange;
-    // Every op the board has applied, in order, and who's watching: views pinned beside the
-    // board redraw from these (null means the board was cleared).
-    this.opLog = [];
-    this.opWatchers = new Set();
+    this.opLog = []; // every op the board has applied, in order
     this.mode = "demo";
     this.stage = null; // null | "planning" | "building"
     this.gen = 0;
@@ -43,7 +41,6 @@ export class Session {
     this.hover = [];
     this.raf = 0;
     this.caption = "";
-    this.hideTimer = null;
     this.tlTimer = null;
     // The guided tour (tour.js) runs the demo as a lesson: App sets `tour` and `onHold`, which says
     // whether to pause at a checkpoint in the script (`held`) until you've done the step.
@@ -233,12 +230,11 @@ export class Session {
     return false;
   }
 
-  // An op the board applied (null: it was cleared), for the views pinned beside it.
+  // An op the board applied (null: it was cleared).
   logOp(op, { apply = false } = {}) {
     if (apply) this.board.apply(op);
     if (op) this.opLog.push(op);
     else this.opLog = [];
-    for (const watch of this.opWatchers) watch(op);
   }
 
   // ---- shared: applying ops and highlighting ----
@@ -258,10 +254,7 @@ export class Session {
       console.warn("board op failed", attrs, err);
     }
     this.transcript.op(ids, { attachToLast: fromAgent });
-    if (!this.instant) {
-      this.board.pointAt(ids, 260 / this.player.speed);
-      if (fromAgent) this.flash(ids);
-    }
+    if (!this.instant && fromAgent) this.flash(ids);
     this.sync();
   }
 
@@ -289,15 +282,11 @@ export class Session {
       if (this.demoBusy && !busy) this.demoEvent({ type: this.awaitingApproval ? "gate" : "done" });
       this.demoBusy = busy;
     }
-    // Park the agent's cursor shortly after it stops working.
-    clearTimeout(this.hideTimer);
-    if (!this.state.busy) {
-      this.caption = "";
-      this.hideTimer = setTimeout(() => this.board.hideCursor(), 1800);
-    }
+    if (!this.state.busy) this.caption = "";
     // In a replay the ⏸ still shows where the agent waited, though there's nothing to answer.
     this.board.setReviewTag(this.mode === "replay" ? !!this.gate : this.awaitingApproval);
-    // Stickers are answered in the turn they start: once it's over, each has its answer beside it.
+    // What you sent is dealt with in the turn it starts: once that's over, the board shows what the
+    // agent did with it, and each Ask why has its answer.
     if (this.board.stickers.size && this.mode === "agent") {
       if (this.stickerSettleAt != null && this.turnEnds >= this.stickerSettleAt && !this.state.busy) {
         if (this.stickerMidTurn && this.board.unansweredStickers().length) {
@@ -342,11 +331,9 @@ export class Session {
     this.transcript.clear();
     this.board.reset();
     this.logOp(null);
-    this.board.api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} } }); // the last run's card closes with it
     await this.board.init();
     if (g !== this.gen) return false;
     this.drawTimeline();
-    this.board.fit(true);
     return true;
   }
 
@@ -420,7 +407,6 @@ export class Session {
       this.instant = false;
       this.finishReplay();
       this.drawTimeline();
-      this.board.fit(true);
     } else {
       this.beginTurn();
       this.replayStep();
@@ -448,13 +434,11 @@ export class Session {
     r.paused = true;
     if (t < this.replayT) {
       const g = ++this.gen;
-      const view = this.board.view;
       this.live.clear();
       this.hover = [];
       this.transcript.clear();
       this.board.reset();
       this.logOp(null);
-      this.board.view = view; // stay on the Timeline
       this.board.onPhase?.(null);
       await this.board.init();
       if (g !== this.gen || r !== this.replay) return;
@@ -552,6 +536,7 @@ export class Session {
     this.resetAgent();
     this.resetTimeline();
     this.transcript.clear();
+    if (decisions.length) this.stickerSettleAt = 1;
     this.board.setChanges([]); // the repo as this session finds it is its starting point
     this.mode = "agent";
     this.stage = "planning";
@@ -803,6 +788,7 @@ export class Session {
     if (this.mode === "agent") {
       this.sentMsgs.push(m.id);
       this.gate = null;
+      if (decisions.length) this.stickerSettleAt = this.turnEnds + 1;
       this.beginTurn();
       this.send({ type: "approve", edits: wire(decisions) });
     } else {
@@ -820,11 +806,9 @@ export class Session {
       this.sentMsgs.push(m.id);
       const edits = wire(decisions);
       const gated = !!this.gate;
-      // Answered by the next turn to end (see stickerMidTurn).
-      if (decisions.some((d) => d.kind === "sticker")) {
-        this.stickerSettleAt = Math.max(this.stickerSettleAt ?? 0, this.turnEnds + 1);
-        if (this.agentBusy && !gated) this.stickerMidTurn = true;
-      }
+      // Dealt with by the next turn to end (see stickerMidTurn).
+      this.stickerSettleAt = Math.max(this.stickerSettleAt ?? 0, this.turnEnds + 1);
+      if (this.agentBusy && !gated) this.stickerMidTurn = true;
       this.gate = null;
       this.beginTurn();
       this.send({ type: gated ? "revise" : "edits", edits });
@@ -911,7 +895,6 @@ export class Session {
     if (this.runId) controlRun(this.runId, { type: "stop" }).catch(() => {});
     this.follow?.abort();
     this.player.stop();
-    clearTimeout(this.hideTimer);
     clearTimeout(this.tlTimer);
     cancelAnimationFrame(this.raf);
   }

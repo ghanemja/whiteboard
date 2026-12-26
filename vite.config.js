@@ -1,3 +1,4 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 import path from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
@@ -29,8 +30,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), agentRuns()],
-    // Excalidraw's build reads this flag; Vite doesn't define process.env by default.
-    define: { "process.env.IS_PREACT": JSON.stringify("false") },
+    // Found on first use, these would make the dev server reload the page, and stop a run with it.
+    optimizeDeps: { include: ["react", "react-dom/client", "pptxgenjs", "docx", "jspdf", "svg2pdf.js", "jszip"] },
     server: { port: 5199, watch: { ignored: ["**/sandbox/**"] } },
   };
 });

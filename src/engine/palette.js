@@ -1,4 +1,6 @@
-// Phases and colors shared by the canvases (board.js) and the Timeline (timeline.js).
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
+// Phases, and the states of a decision and its check.
 // No imports, so the Timeline's pure functions load under `node --test`.
 
 export const PHASES = [
@@ -7,12 +9,6 @@ export const PHASES = [
   { key: "verification", label: "Verification", short: "Verify" },
   { key: "deployment", label: "Deployment", short: "Ship" },
 ];
-
-export const MILESTONE = {
-  future: { stroke: "#ced4da", fill: "#f8f9fa", dash: "dashed", width: 2, icon: "#adb5bd", head: "#adb5bd" },
-  current: { stroke: "#f08c00", fill: "#fff3bf", dash: "solid", width: 3, icon: "#e8590c", head: "#e8590c" },
-  done: { stroke: "#2f9e44", fill: "#d3f9d8", dash: "solid", width: 2, icon: "#2f9e44", head: "#2f9e44" },
-};
 
 // A technical decision is a diamond (the flowchart shape for a decision), numbered,
 // pinned to the components it affects. Its reasoning is in the Plan tab.
@@ -30,5 +26,3 @@ export const PROOF = {
 };
 
 export const YOU = { stroke: "#c2255c", fill: "#ffdeeb" }; // the user, wherever the board shows them
-export const INK = "#1e1e1e";
-export const MUTED = "#868e96";

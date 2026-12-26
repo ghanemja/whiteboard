@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The whiteboard's one tool, update_board: the ops an agent draws with. Claude gets it in-process
 // (runs.js); any other agent over MCP's HTTP transport (board-mcp.js). Both draw through Run.emitOps.
 import { z } from "zod";
@@ -50,6 +52,7 @@ export const Op = z.object({
   about: z.string().optional().describe("question / assumption: the decision id it bears on"),
   answer: z.string().optional().describe("question: the user's answer, once they've given it"),
   verify: z.string().optional().describe("decision: the check that will show it was right: a test by name, or a command and what it must show"),
+  needs: z.string().optional().describe("decision: why the user should weigh in on this one before you build, in a few words; leave it out unless they really should"),
   proof: z.enum(["pass", "fail"]).optional().describe("decision: the result of that check, once you've run it"),
   proof_by: z.string().optional().describe("decision: what proved or disproved it: the test's exact name as the runner printed it, or the command and what it showed"),
   el: z.string().optional().describe("element id of a shape the user drew (adopt ops), or of the sticker you're answering (answer)"),

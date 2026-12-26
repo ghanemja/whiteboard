@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Coding agents that speak the Agent Client Protocol (ACP, agentclientprotocol.com), by the name
 // AGENT_ENGINE takes: how to start each one in ACP mode (from the ACP registry), and how to install
 // it. Any other ACP agent runs from AGENT_COMMAND, the command that starts it in ACP mode.

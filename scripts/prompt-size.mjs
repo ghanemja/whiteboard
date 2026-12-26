@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 // The whole first request a Claude run sends, standard vs shorthand (AGENT_SHORTHAND): Claude
 // Code's own prompt and tools, the board's instructions and tools, measured with a real one-turn
 // call made with the run's own options (ClaudeRun.queryOptions), in plan mode, as a run starts.

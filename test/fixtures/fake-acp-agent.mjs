@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // A scripted coding agent that speaks ACP over stdio, for test/acp-run.test.js. It plays the turns in
 // FAKE_ACP_SCRIPT (JSON: one array of steps per prompt) and logs what the whiteboard sends it, and
 // how it answered, to FAKE_ACP_LOG (JSONL). It reaches the board through the MCP server the

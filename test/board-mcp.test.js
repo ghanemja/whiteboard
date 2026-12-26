@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The board as an MCP server over HTTP (server/board-mcp.js), driven by the MCP SDK's own client the
 // way Codex or any other agent would: list the tool, draw, get turned away without the run's token.
 import { test } from "node:test";

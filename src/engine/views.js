@@ -1,4 +1,6 @@
-// The board's views of one model, and their exports. Pure (no Excalidraw), so `node --test`
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
+// The board's views of one model, and their Mermaid exports. Pure, so `node --test`
 // and the server (for the decision log) use it too.
 //   - C4 notation (container level, https://c4model.com): each box's type and technology.
 //   - Layers (Frontend, Backend, Data, ML, External): what the board's layer filter shows.
@@ -60,13 +62,6 @@ export function sentenceCase(name) {
 // A protocol tag: "queue" → "Queue"; HTTP, S3 and gRPC stay as they are.
 export const tagCase = (via) => (/^[a-z]+$/.test(via ?? "") ? via[0].toUpperCase() + via.slice(1) : via);
 
-// The line under a box's name: "[Container: FastAPI 0.115]", cut to fit.
-export function c4Tag(node, max = 28) {
-  const type = C4_TYPE[node.kind] ?? "Container";
-  const tech = node.libs?.[0];
-  if (!tech || OUTSIDE.has(node.kind)) return `[${type}]`;
-  return `[${type}: ${clip(tech, Math.max(4, max - type.length - 4))}]`;
-}
 
 // A flow's steps, from the agent ("web>api: POST /ask" strings, or {from, to, what}) or a
 // demo tag ("web>api: POST /ask; api>vdb: top 8 chunks").
@@ -283,98 +278,7 @@ export function partsOf(model, nodeId) {
   return (n.api ?? []).map((a, i) => ({ id: `${nodeId}#${i}`, of: nodeId, name: a, kind: ROUTE.test(a) ? "route" : KIND_OF_API[n.kind] ?? "function", links: [], derived: true }));
 }
 
-// A part's layer: its own, else its component's.
-export const partLayer = (model, p) => (LAYERS.some((l) => l.key === p.layer) ? p.layer : layerOf(model.nodes?.[p.of] ?? {}));
 
-// The inside of one layer: { groups: [{ node, parts, partial }], stubs: [node], links: [{ from, to, what }] }.
-// Link ends are { node, part } (part null: the component as a whole). Groups and stubs keep the
-// board's grid order.
-export function insideOf(model, layer) {
-  const at = (n) => (n.cell ? n.cell[1] * 10 + n.cell[0] : 99);
-  const nodes = Object.values(model.nodes ?? {}).sort((a, b) => at(a) - at(b));
-  const groups = [];
-  for (const node of nodes) {
-    const all = partsOf(model, node.id);
-    if (layerOf(node) === layer) groups.push({ node, parts: all, partial: false });
-    else {
-      const mine = all.filter((p) => !p.derived && p.kind !== "table" && partLayer(model, p) === layer);
-      if (mine.length) groups.push({ node, parts: mine, partial: true });
-    }
-  }
-  const open = new Map(groups.map((g) => [g.node.id, g]));
-  const shown = new Map(groups.flatMap((g) => g.parts.map((p) => [p.id, p])));
-  const partById = new Map(nodes.flatMap((n) => partsOf(model, n.id).map((p) => [p.id, p])));
-  // Where a link lands: a part in view, else its component (open, or closed as a stub).
-  const end = (id) => {
-    const p = partById.get(id);
-    if (p) return { node: p.of, part: shown.has(p.id) ? p.id : null };
-    return model.nodes?.[id] ? { node: id, part: null } : null;
-  };
-  const links = [];
-  const seen = new Set();
-  const covered = new Set(); // component pairs a part link already draws
-  const add = (from, to, what) => {
-    if (!from || !to || (from.node === to.node && (!from.part || !to.part || from.part === to.part))) return;
-    // At least one end is in this layer: a part shown here, or a component opened whole (a
-    // component showing only some parts keeps the rest of its traffic off this view).
-    const counts = (x) => (x.part ? shown.has(x.part) : open.has(x.node) && !open.get(x.node).partial);
-    if (!counts(from) && !counts(to)) return;
-    const k = `${from.node}/${from.part}>${to.node}/${to.part}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    covered.add(`${from.node}>${to.node}`).add(`${to.node}>${from.node}`);
-    links.push({ from, to, what: what ?? "" });
-  };
-  for (const p of partById.values()) for (const l of p.links ?? []) add({ node: p.of, part: shown.has(p.id) ? p.id : null }, end(l.to), l.what);
-  // Links between components no part link covers: from the component to the part its contract
-  // names ("POST /ask {question}" lands on the POST /ask route), else to the component.
-  for (const e of Object.values(model.edges ?? {})) {
-    if (covered.has(`${e.from}>${e.to}`)) continue;
-    const target = open.get(e.to)?.parts.find((p) => p.kind !== "table" && e.api && String(e.api).startsWith(p.name));
-    add({ node: e.from, part: null }, { node: e.to, part: target?.id ?? null }, e.api || tagCase(e.via) || "");
-  }
-  const stubIds = new Set(links.flatMap((l) => [l.from.node, l.to.node]).filter((id) => !open.has(id)));
-  return { groups, stubs: nodes.filter((n) => stubIds.has(n.id)), links };
-}
 
-// The layers worth opening: those with a component, or a part of their own.
-export function openableLayers(model) {
-  const has = new Set(Object.values(model.nodes ?? {}).map(layerOf));
-  for (const p of Object.values(model.parts ?? {})) if (model.nodes?.[p.of]) has.add(partLayer(model, p));
-  return LAYERS.filter((l) => has.has(l.key));
-}
 
-// The inside of a layer as a Mermaid flowchart: a subgraph per component, its parts inside.
-export function toInsideMermaid(model, layer) {
-  const { groups, stubs, links } = insideOf(model, layer);
-  const pid = (node, part) => (part ? `p_${String(part).replace(/[^A-Za-z0-9_]/g, "_")}` : alias(node));
-  const lines = ["flowchart LR"];
-  for (const g of groups) {
-    lines.push(`  subgraph ${alias(g.node.id)}["${q(g.node.name)}${g.partial ? ` (${q(LAYERS.find((l) => l.key === layer)?.label ?? layer)} parts)` : ""}"]`);
-    for (const p of g.parts) lines.push(`    ${pid(g.node.id, p.id)}["${q(p.name)}<br/>${q(p.kind ?? "")}"]`);
-    if (!g.parts.length) lines.push(`    ${alias(g.node.id)}_empty["(no parts described)"]`);
-    lines.push("  end");
-  }
-  for (const n of stubs) lines.push(`  ${alias(n.id)}(["${q(n.name)}"])`);
-  for (const l of links) lines.push(`  ${pid(l.from.node, l.from.part)} -->${l.what ? `|"${q(clip(l.what, 40))}"|` : ""} ${pid(l.to.node, l.to.part)}`);
-  // Colored as on the board: each part in its layer's color, each component's frame in its own.
-  lines.push(...colorClasses(groups.flatMap((g) => g.parts.map((p) => [pid(g.node.id, p.id), partLayer(model, p)]))));
-  for (const g of groups) {
-    const c = LAYER_COLOR[layerOf(g.node)];
-    if (c) lines.push(`  style ${alias(g.node.id)} fill:${c.fill},stroke:${c.stroke},stroke-dasharray:5 5`);
-  }
-  if (stubs.length) lines.push("  classDef stub fill:#f8f9fa,stroke:#adb5bd,color:#868e96", `  class ${stubs.map((n) => alias(n.id)).join(",")} stub`);
-  return `${lines.join("\n")}\n`;
-}
 
-// ---- decisions on the board ----
-// The decisions being worked on now, whose status circle on the board pulses: one shaping a part
-// that's being built, or, while the run verifies, one whose check has no result yet. A proposed
-// one waits for your approval (not in progress), and a rejected one is done with.
-export function busyDecisions(model) {
-  const verifying = model.phase === "verification";
-  return Object.values(model.decisions ?? {})
-    .filter((d) => d.state !== "proposed" && d.state !== "rejected")
-    .filter((d) => (d.affects ?? []).some((a) => model.nodes?.[a]?.status === "building") || (verifying && !d.proof))
-    .map((d) => d.id);
-}

@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Receipts for what the agent says. An agent's prose claims things ("all 12 tests pass",
 // "the changes are in src/server.js and the README") that the run's own record can
 // confirm or contradict: the test runner's output, the repo's actual diff, the commands

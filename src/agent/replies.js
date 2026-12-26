@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Scripted agent replies to what the user did on the board or typed.
 // A real agent would get the same structured decisions as input and stream
 // back text with the same <board .../> ops.
@@ -78,6 +80,9 @@ export function buildEditsReply(decisions, model) {
       case "reject":
         lines.push(`Dropping **${d.label}** (${d.title}) from the plan${op({ op: "decision", id: d.decision, state: "rejected" })}.`);
         break;
+      case "answer":
+        lines.push(`**${d.label}**: ${d.text}${op({ op: d.label.startsWith("A") ? "assumption" : "question", id: d.question, state: d.label.startsWith("A") ? "corrected" : "answered", answer: d.text })}. That's in the plan now.`);
+        break;
       case "sticker": {
         // Each sticker is answered on the board too, in a bubble beside it (op answer).
         const on = d.decision ? `**${d.label}** (${d.title})` : `**${d.name}**`;
@@ -88,8 +93,8 @@ export function buildEditsReply(decisions, model) {
             : `${model.nodes[d.node]?.api?.length ? `It serves ${model.nodes[d.node].api.slice(0, 2).join(" and ")}` : "The plan needs it"}, and the decisions pinned to it depend on it.`;
           lines.push(
             d.decision
-              ? `Why ${on}: ${why} If that doesn't convince you, pick another option on its ◇.${answer(why)}`
-              : `Why ${on}: ${why} Put Not needed on it if you'd rather drop it.${answer(why)}`,
+              ? `Why ${on}: ${why} If that doesn't convince you, pick another option.${answer(why)}`
+              : `Why ${on}: ${why} Say it's not needed if you'd rather drop it.${answer(why)}`,
           );
         } else if (d.sticker === "drop")
           lines.push(
@@ -121,5 +126,5 @@ export function buildChatReply(text) {
     return `Thanks: I'll plan for that${op({ op: "question", id: `q${qa[2]}`, state: "answered", answer: short(qa[3], 30) })} and size the upload limit and the worker's memory to match.`;
   if (qa?.[1] === "A")
     return `Good catch. I'll correct that assumption${op({ op: "assumption", id: `a${qa[2]}`, state: "corrected" })} and account for it in the plan.`;
-  return `Got it${op({ op: "note", text: short(text, 70) })}. I pinned that under Your notes so it stays in view while I work.`;
+  return `Got it${op({ op: "note", text: short(text, 70) })}. This is the scripted demo, so I can't answer that properly; a real agent would.`;
 }

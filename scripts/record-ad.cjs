@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Records the advertisement (screenshots/ad/ad.mp4, about 95 s) and a short GIF cut of it (ad.gif:
 // steering, the build and the red pen, about 25 s), with music from scripts/ad-music.mjs, and the
 // README's GIF (demo.gif: the scripted demo part alone, about 55 s).

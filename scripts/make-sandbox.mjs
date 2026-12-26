@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Creates (or resets) sandbox/linkshort: a tiny, real repo for the agent to work in.
 // It has no dependencies, so `npm test` (node --test) runs without installing anything.
 // `npm run dev` runs it with --if-missing, so it's there the first time; `npm run sandbox` resets it.

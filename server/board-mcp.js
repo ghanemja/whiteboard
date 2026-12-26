@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The whiteboard's update_board tool as an MCP server over HTTP (Streamable HTTP, stateless), for
 // agents that can't take an in-process tool the way Claude's SDK does: Codex, opencode, any MCP
 // client. Each run serves its own board at /api/runs/<id>/mcp, behind that run's bearer token

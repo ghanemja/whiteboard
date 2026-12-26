@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Carrying on from a saved board: a new run starts from the saved runs' board (the server's
 // mirror of it), hands the agent the last run's decision log, and records where it came from.
 import { test } from "node:test";

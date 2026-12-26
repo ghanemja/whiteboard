@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The board saved in its repo (server/board-file.js): whiteboard.zip, written at each turn's end,
 // read back on another machine, and a repo without one mapped first.
 import { test } from "node:test";

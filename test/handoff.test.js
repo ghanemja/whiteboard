@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The decision log is the handoff document: whoever picks the work up next (a person, another
 // session, another agent) reads the plan there, diagrams included. Run with `npm test`.
 import { test } from "node:test";

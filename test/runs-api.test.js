@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The runs API (server/runs.js) against a page on another site: its "simple" cross-origin POSTs
 // (text/plain, a form) skip the CORS preflight and reach the handler, so the handler turns them away.
 import { test } from "node:test";

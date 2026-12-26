@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Picking the repo (server/repos.js): which git URLs we'll clone, the folder a clone goes in, a
 // folder's subfolders for the picker, where it opens, and real clones from a throwaway bare repo,
 // also through the two routes in runsMiddleware.

@@ -1,3 +1,4 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 import { PHASES } from "./palette.js";
 import { describeEdit } from "./timeline.js";
 

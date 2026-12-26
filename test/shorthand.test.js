@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Shorthand mode (AGENT_SHORTHAND): board ops as one line each (server/shorthand.js), the tools that
 // take and give them (server/board-tool.js, server/board-mcp.js), the setting, and the instructions.
 import { test } from "node:test";

@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The ad's music: an original lo-fi bed, synthesized here so there's nothing to license.
 // Soft pads alone under the problem cards, then keys, kick and hats come in when the app does,
 // and it all fades over the end card.

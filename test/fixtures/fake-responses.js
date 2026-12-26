@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // A scripted stand-in for OpenAI's Responses API, for running Codex without a model: each request
 // gets the next step of the script. A step is a list of output items: { text } for a message
 // (streamed as deltas), or a function_call item as the API returns it.

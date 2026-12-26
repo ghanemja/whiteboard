@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // What you typed before (tasks and messages), for ↑ and ↓ in the message box, like a shell: ↑ goes
 // back one entry, ↓ forward, and past the newest you get back what you were typing. Pure: storage
 // is passed in (localStorage in the browser), so it's tested under node --test.

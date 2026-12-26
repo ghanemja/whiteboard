@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The run's log, downloaded as Markdown now that the panel doesn't show it.
 import { test } from "node:test";
 import assert from "node:assert/strict";

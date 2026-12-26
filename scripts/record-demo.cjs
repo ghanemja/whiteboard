@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Records the README's demo (screenshots/demo.gif) and an MP4 of the same frames, at most a minute,
 // from the scripted demo in headless Chromium: an example run of an agent building DocQA, with a
 // caption on every step and a ring on whatever is about to be clicked or is changing: the plan,

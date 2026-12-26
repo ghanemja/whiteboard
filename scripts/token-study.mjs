@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 // Token-cost study: the whiteboard vs. a chat assistant vs. the same agent without the board.
 // Every number in docs/TOKEN_STUDY.md comes from this script.
 //

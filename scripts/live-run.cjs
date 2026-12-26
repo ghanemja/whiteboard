@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Drives one live agent run through the app's own UI in headless Chromium: start a task, wait for
 // the plan gate, send one correction in chat, approve, wait for the run's "done". Command prompts
 // are answered by a narrow allowlist: a test command (npm test, npm run test, node --test), alone or
@@ -49,10 +51,8 @@ const allowed = (cmd) => {
   page.on("pageerror", (e) => console.log("[page error]", e.message));
   await page.goto(`http://localhost:${port}/`, { waitUntil: "load" });
   await page.waitForTimeout(3000);
-  const own = page.getByText("Start my own task");
-  if (await own.count()) await own.first().click();
   await page.locator("#ask").fill(brief);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Plan it", exact: true }).click();
 
   let file = null;
   for (let i = 0; i < 60 && !file; i++) {
@@ -87,11 +87,11 @@ const allowed = (cmd) => {
   const gates = (ev) => ev.filter((e) => e.type === "gate").length;
 
   await waitFor((ev) => gates(ev) >= 1, "the plan gate", 20);
-  await page.getByPlaceholder("Ask for changes to the plan…").fill(correction);
+  await page.locator("[data-say]").fill(correction);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   console.log(`[${label}] correction sent (${at()})`);
   await waitFor((ev) => gates(ev) >= 2, "the revised plan", 20);
-  await page.getByRole("button", { name: /Approve (plan & build|with changes)/ }).first().click();
+  await page.getByRole("button", { name: /^Approve/ }).first().click();
   console.log(`[${label}] approved (${at()})`);
   const ev = await waitFor((ev) => ev.some((e) => e.type === "done"), "done", 45);
   const done = ev.find((e) => e.type === "done");

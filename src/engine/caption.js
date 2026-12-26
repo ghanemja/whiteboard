@@ -1,4 +1,5 @@
-import { PHASES } from "./board";
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+import { PHASES } from "./palette.js";
 
 // One-line, present-tense description of a board op, for the panel's live status line.
 export function describeOp(a, model) {

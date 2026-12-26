@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // server/changes.js on a throwaway git repo: what a run changed, without touching the repo's index.
 import { test } from "node:test";
 import assert from "node:assert/strict";

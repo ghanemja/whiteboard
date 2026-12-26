@@ -1,160 +1,85 @@
-// The guided tour: the scripted demo run as a lesson. Each step says what to do and why,
-// points at it (a ring round a button or tab, or a circle on the board: the words stay on its card),
-// and waits until the person has done it; then the tour moves on by itself.
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 //
-// Pure, so it can be tested without a browser. App builds a context (`ctx`) from the session
-// and its own state on every render (see tourContext's fields below) and feeds it to advance().
+// The guided tour: the scripted demo as a lesson. Each step says one thing, points at it, and
+// waits until you've done it; then the tour moves on by itself. Pure, so it's tested without a
+// browser: App builds a context (ctx) on every render and feeds it to advance().
 //
-// ctx: {
-//   started, stage, phase, gate,        the demo has begun; "planning" | "building"; board phase; plan waits for you
-//   selected: [lid],                    what's selected on the Architecture board
-//   partOpens,                          parts clicked on the board so far (each opens its card)
-//   explainUse,                         the explain card shows a decision's "Use this" options
-//   edits,                              changes queued to send (board edits, stickers, picks)
-//   answered,                           questions answered so far
-//   permission, permissions,            a command prompt is showing; prompts answered so far
-//   view,                               board tab: "board" | "why" | "timeline"
-//   testCaused,                         a decision was changed because its check failed
-//   finished, reviewOpens,              the run is over (review card); review rows / red pen opened
-//   firstDecision, firstQuestion, building: ids to point at (or null)
-// }
-// A step's done(ctx, start) gets the context from when the step began, so "did something new"
-// is a comparison. Steps also count as done once the run has moved past them (you approved
-// before answering, say), so the tour never waits for something that can't happen any more.
-//
-// How a step is shown (App's spotlight): the screen dims, its dom targets stay lit with a ring
-// and its card pops out beside the first one. Two optional hints are only about that picture:
-// spot(ctx) lists more areas to leave lit (what you read or watch, no ring), and place:
-// "center" puts the card in the middle of the screen.
+// ctx: { stage, phase, gate, edits, answered, permission, permissions, testCaused, opened: [lid],
+//        finished, reviews, screen: "board" | "views", question, decision, fixed }
+//   question, decision, fixed: the parts to point at (or null)
+// A step's done(ctx, start) gets the context from when the step began. A step also counts as done
+// once the run has moved past it, so the tour never waits for something that can't happen any more.
 
-const past = (c, phases) => phases.includes(c.phase);
-const LATE = ["verification", "deployment", "complete"];
-// The board's area on the page: lit whenever the tour points at something drawn on it.
-export const BOARD = '[data-tour="board"]';
+const LATE = ["deployment", "complete"];
+const part = (id) => (id ? `[data-part="${id}"]` : null);
+const MAIN = '[data-tour="main"]';
 
 export const TOUR = [
   {
-    id: "welcome",
-    // The intro: a pop-up in the middle of the screen, over the demo as it starts playing.
-    intro: true,
-    title: "Watch a coding agent plan, build and test",
-    text: "It draws its plan on the board as it works, and you steer it from the drawing. This is a demo run: no API key, and nothing on your machine changes.",
-    next: true,
-    enter: "demo",
-    place: "center", // nothing outlined: the next steps point at things one at a time
+    id: "welcome", next: true, enter: "demo",
+    title: "Check a plan before it’s built",
+    text: "A coding agent draws what it’s about to build. This is a sample run, so nothing on your computer changes.",
   },
   {
-    id: "plans",
-    title: "It plans first",
-    text: "Watch the parts appear. Each picture is a part of the system: a browser window is the web client, a rack a server, a cylinder a database. The color says its state: the key under the board has them all. Grey means new: nothing is built yet.",
-    enter: "fast",
-    wait: (c) => (c.gate ? null : "Playing at 2×. The plan stops by itself when it's ready."),
+    id: "plan",
+    title: "It’s drawing the plan",
+    text: "Each picture is a part of the app. The two thick lines are what people do with it.",
     done: (c) => c.gate || c.stage === "building",
-    dom: () => [{ sel: '[data-tour="key"]', label: "What the colors mean" }],
-    spot: () => [BOARD], // the parts appear there
-  },
-  {
-    id: "decision",
-    title: "Click a ◇ decision",
-    text: "A ◇ is a technical choice it made, like “a background worker”. Click the circled one: a card opens with what it chose, the other options, and why.",
-    done: (c) => c.selected.some((l) => l.startsWith("decision:")) || c.stage === "building",
-    board: (c) => (c.firstDecision ? [{ lid: `decision:${c.firstDecision}` }] : []),
-  },
-  {
-    id: "steer",
-    title: "Change its mind",
-    text: "Press Use this on another option. It goes on your list of changes; nothing is sent yet.",
-    done: (c, s) => c.edits > s.edits || c.stage === "building",
-    dom: (c) => (c.explainUse ? [{ sel: '[data-tour="use-this"]', label: "Use this" }] : []),
-    board: (c) => (!c.explainUse && c.firstDecision ? [{ lid: `decision:${c.firstDecision}` }] : []),
-    spot: (c) => (c.explainUse ? [".explain"] : []), // the options, on the decision's card
-    skip: "pick",
   },
   {
     id: "answer",
-    title: "Answer its question",
-    text: "It couldn't tell how big uploads get, so it asked you. Click the circled note and pick an answer. It updates the plan.",
+    title: "It has a question for you",
+    text: "Yellow always means it needs you. Pick an answer.",
     done: (c, s) => c.answered > s.answered || c.stage === "building",
-    board: (c) => (c.firstQuestion ? [{ lid: `question:${c.firstQuestion}` }] : []),
-    spot: (c) => (c.selected.includes(`question:${c.firstQuestion}`) ? [".explain"] : []), // its answers, on the note's card
-    skip: "answer",
-    clearSelection: true, // the decision's card from the last step would cover the note
+    at: (c) => (c.opened.some((l) => l.startsWith("question:")) ? '[data-tour="choices"]' : MAIN),
+  },
+  {
+    id: "choose",
+    title: "Change one of its choices",
+    text: "Open this part and pick something else. You can undo it.",
+    done: (c, s) => c.edits > s.edits || c.stage === "building",
+    at: (c) => (c.opened.includes(c.decision?.lid) ? '[data-tour="choices"]' : part(c.decision?.node)),
   },
   {
     id: "approve",
-    title: "Approve it, with your changes",
-    text: "Nothing is built until you approve. Approve with changes sends your list along: it folds them in, then builds. (Revise plan would redraw the plan and ask again.)",
-    wait: (c) => (c.gate ? null : "It's updating the plan…"),
+    title: "Approve it",
+    text: "Your answer and your change go with it.",
     done: (c) => c.stage === "building",
-    dom: (c) => (c.gate ? [{ sel: '[data-tour="approve"]', label: "Approve" }] : []),
-    spot: (c) => (c.gate ? [".gate"] : []), // your list of changes
-    skip: "approve",
-    clearSelection: true,
-  },
-  {
-    id: "build",
-    title: "It builds: orange means being built",
-    text: "It edits files by itself now. Click the circled orange part: its card says what it's changing. (The demo is paused for you.)",
-    done: (c, s) => c.partOpens > s.partOpens || past(c, LATE),
-    board: (c) => (c.building ? [{ lid: `node:${c.building}` }] : []),
-    spot: (c) => (c.selected.some((l) => l.startsWith("node:")) ? [".explain"] : []), // its card, once open
-    release: "build",
-    clearSelection: true,
+    at: () => MAIN,
   },
   {
     id: "permission",
     title: "It asks before running a command",
-    text: "A command can do anything your terminal can, so it asks every time. Read it, open “Why am I asked?”, then answer. Allow once lets this one run; Allow all, every command in this run; Deny, none (it finds another way).",
-    wait: (c) => (c.permission ? null : "Building… a command is coming up."),
-    done: (c, s) => c.permissions > s.permissions || past(c, ["deployment", "complete"]),
-    dom: (c) => (c.permission ? [{ sel: '[data-tour="permit"]', label: "Allow or Deny" }] : []),
-    skip: "allow",
+    text: "Allow this one, or say no and it finds another way.",
+    wait: (c) => (c.permission ? null : "Building. A command is coming up."),
+    done: (c, s) => c.permissions > s.permissions || LATE.includes(c.phase),
+    at: (c) => (c.permission ? '[data-tour="permit"]' : null),
   },
   {
-    id: "why",
-    title: "A check failed, so it changed a decision",
-    text: "D2 said “the right page for 45 of 50 questions”. The eval found 41, so it changed D2. Open the Reasoning tab: each decision with its evidence, what it shapes, and the check that proves it.",
-    wait: (c) => (c.testCaused ? null : "Testing… watch the ◇ decisions get ✓ or ✗."),
-    done: (c) => (c.testCaused && c.view === "why") || past(c, ["complete"]),
-    dom: (c) => (c.testCaused ? [{ sel: '[data-tour="why-tab"]', label: "Reasoning" }] : []),
-    release: "verify",
+    id: "failed", release: "verify",
+    title: "A check failed, so it changed its mind",
+    text: "It found the right page 41 times out of 50 and needed 45. Open this part to see what it changed.",
+    wait: (c) => (c.testCaused ? null : "Testing its own choices."),
+    done: (c, s) => (c.testCaused && c.opened.includes(c.fixed?.lid)) || c.phase === "complete",
+    at: (c) => (c.testCaused ? part(c.fixed?.node) : null),
   },
   {
-    id: "untrue",
-    title: "Find what it said that isn't true",
-    text: "Agents can be wrong about their own work. The Review compares what it said with git and the test output. It claims it documented README.md, but no file like that changed: click that ✗ row, or the red pen mark on the board.",
-    wait: (c) => (c.finished ? null : "Shipping… the review comes when it's done."),
-    done: (c, s) => c.finished && c.reviewOpens > s.reviewOpens,
-    // The review sits at the top of the panel once the run is over.
-    dom: (c) => (c.finished ? [{ sel: '[data-tour="untrue"]', label: "✗ not true" }] : []),
-    spot: (c) => (c.finished && c.view === "board" ? [BOARD] : []), // its red pen marks, on the Architecture board
-    skip: "review",
-  },
-  {
-    id: "timeline",
-    title: "See the whole run on the Timeline",
-    text: "One lane per decision, from proposed to proven. Your clicks are on top, test runs below. Spot D2's ✗ and the change that followed it.",
-    done: (c) => c.view === "timeline",
-    dom: () => [{ sel: '[data-tour="timeline-tab"]', label: "Timeline" }],
+    id: "review",
+    title: "Check what it told you",
+    text: "The review compares what the agent said with the files and the tests. One claim isn’t true.",
+    wait: (c) => (c.finished ? null : "Finishing up."),
+    done: (c, s) => c.reviews > s.reviews,
+    at: (c) => (c.finished ? MAIN : null),
   },
   {
     id: "views",
-    title: "See the same plan other ways",
-    text: "The bar above the board redraws the plan. Draw as: C4, Data flow, Database, Sequence. Zoom into opens a layer: try ML. Then press Next.",
-    next: true,
-    dom: (c) => (c.view === "board" ? [{ sel: '[data-tour="lens"]', label: "Draw as · Zoom into" }] : [{ sel: '[data-tour="arch-tab"]', label: "Architecture" }]),
-    spot: (c) => (c.view === "board" ? [BOARD] : []), // what each one draws
+    title: "Take it with you",
+    text: "See every diagram of this plan, and download it for PowerPoint, Word or PDF.",
+    done: (c) => c.screen === "views",
+    at: () => '[data-tour="views"]',
   },
-  {
-    id: "finish",
-    title: "You've done a whole run!",
-    text: "Next: start your own task on a real repo (that needs an API key, see the README), or replay a saved run from the start screen. The yellow tips keep explaining each step; Hide tips puts them away, and ? brings them back.",
-    next: true,
-    finish: true,
-  },
+  { id: "finish", next: true, finish: true, title: "That’s all of it", text: "Start your own from New board." },
 ];
-
-export const tourLength = TOUR.length;
 
 // A fresh tour, at the first step.
 export function startTour(ctx) {
@@ -203,17 +128,5 @@ export function holds(tour, at, ctx) {
   return !!step && step.release === at && !step.done?.(ctx, tour.start);
 }
 
-// Where to point: rings round page elements, and notes or circles on the board. Steps point
-// only at what's there (their dom/board functions check the context), so a waiting step can
-// still point, like the plan step at the color key.
-// Also what stays lit while the rest of the screen dims (spot), and where the card goes
-// (place): the board whenever a note is drawn on it, or while a step waits with nothing to
-// click (the run is working on the board); the middle of the screen when there's nothing to show.
-export function targets(tour, ctx) {
-  const step = stepOf(tour);
-  const dom = step?.dom?.(ctx) ?? [], board = step?.board?.(ctx) ?? [];
-  const spot = [...(step?.spot?.(ctx) ?? [])];
-  if (!spot.includes(BOARD) && (board.length || (!dom.length && waiting(step, ctx)))) spot.push(BOARD);
-  const place = step?.place ?? (dom.length || spot.length ? "beside" : "center");
-  return { dom, board, spot, place };
-}
+// The element a step points at, as a selector, or null.
+export const pointAt = (tour, ctx) => stepOf(tour)?.at?.(ctx) ?? null;

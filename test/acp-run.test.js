@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Any ACP agent as the agent (server/acp-run.js), end to end: a scripted agent that speaks ACP over
 // stdio (fixtures/fake-acp-agent.mjs), drawing on the run's board through the real board server and
 // router, over HTTP or through the stdio bridge. Plan → gate → approve → edits and a command → done.

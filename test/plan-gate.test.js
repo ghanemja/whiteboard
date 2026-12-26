@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The plan gate for a Claude run when the agent ends a planning turn without asking to exit plan
 // mode (it answered a sticker or a question and stopped): the server asks for approval itself.
 import { test } from "node:test";

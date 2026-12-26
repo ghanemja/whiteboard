@@ -1,8 +1,10 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // buildTimeline over the saved runs in fixtures/recordings (run with `npm test`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { areaOf, buildTimeline, describeEdit, drawTimeline, fmt, saysFailed, timeToX, xToTime, TL } from "../src/engine/timeline.js";
+import { areaOf, buildTimeline, describeEdit, fmt, saysFailed, timeToX, xToTime, TL } from "../src/engine/timeline.js";
 
 const DIR = new URL("../fixtures/recordings/", import.meta.url);
 const load = (id) =>
@@ -49,10 +51,6 @@ for (const id of fixtures) {
     assert.equal(tl.phases[0].key, "planning");
     assert.equal(tl.phases[0].from, 0);
     tl.phases.forEach((p) => assert.ok(p.to >= p.from));
-    // Drawing gives unique ids, all under "tl:".
-    const ids = drawTimeline(tl).map((e) => e.id);
-    assert.equal(new Set(ids).size, ids.length);
-    assert.ok(ids.every((i) => i.startsWith("tl:")));
   });
 }
 
@@ -96,11 +94,6 @@ test("dafce9c8: one challenge changed D1–D3 at the same moment, no proofs", ()
   assert.ok(Math.max(...changes.map((m) => m.t)) - Math.min(...changes.map((m) => m.t)) < 50);
   assert.equal(tl.changes, 3);
   assert.ok(tl.lanes.every((l) => !l.marks.some((m) => m.kind === "proof")));
-  // The ripple: one arrow from you to D2, dashed arcs from D2 to D1 and D3.
-  const sk = drawTimeline(tl);
-  const arrows = sk.filter((e) => e.type === "arrow" && e.id.startsWith("tl:c:"));
-  assert.equal(arrows.length, 3);
-  assert.equal(arrows.filter((a) => a.strokeStyle === "dashed").length, 2);
   // Reading the plan (45 s) and approving it (25 s) were waits; the 15-minute idle stop isn't part of the run.
   assert.equal(tl.breaks.length, 2);
   assert.ok(tl.end < 135000);
@@ -188,5 +181,4 @@ test("reading the agent's words about a test run", () => {
 test("no events, no timeline", () => {
   const tl = buildTimeline([]);
   assert.equal(tl.lanes.length, 0);
-  assert.deepEqual(drawTimeline(tl), []);
 });

@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Minimal Chrome DevTools Protocol driver for a headless Chrome on 127.0.0.1:<port>, used to
 // drive and screenshot the app while testing (see HANDOFF.md, "Testing"). Start Chrome with e.g.
 //   chrome --headless=new --remote-debugging-address=127.0.0.1 --remote-debugging-port=9444 \

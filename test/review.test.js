@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The end-of-run review: what needs a look, linked to where to look.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // ↑ / ↓ in the message box (src/engine/history.js): like a shell's history.
 import { test } from "node:test";
 import assert from "node:assert/strict";

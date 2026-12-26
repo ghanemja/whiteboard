@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Codex as the agent (AGENT_ENGINE=codex). One `codex app-server` per run, spoken to over stdio:
 // JSON-RPC without the "jsonrpc" field, one message per line. The board reaches Codex as an MCP
 // server over HTTP (board-mcp.js), at this run's URL with its token.

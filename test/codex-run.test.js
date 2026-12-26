@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Codex as the agent (server/codex-run.js), end to end: a real `codex app-server` against a
 // scripted model (fixtures/fake-responses.js), drawing on the run's board through the real board
 // server and router. Plan → gate → approve → a command it asks to run → done.

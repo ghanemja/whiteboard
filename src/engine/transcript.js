@@ -1,4 +1,5 @@
-import { asksYou, assumes, findClaims } from "./claims";
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+import { asksYou, assumes, findClaims } from "./claims.js";
 
 // Turns streamed text + board ops into messages made of sentences.
 // Each sentence remembers which board items (logical ids) it touched, which is

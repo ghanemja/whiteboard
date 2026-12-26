@@ -1,8 +1,7 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
 import { createRoot } from "react-dom/client";
-import "@excalidraw/excalidraw/index.css";
-import "@fontsource-variable/figtree";
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/hanken-grotesk";
 import "./styles.css";
-import App from "./App";
+import App from "./ui/App.jsx";
 
 createRoot(document.getElementById("root")).render(<App />);

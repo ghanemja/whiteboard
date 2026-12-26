@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Browser side of the agent runs API (server/runs.js): start a Claude Agent SDK run
 // in a repo, follow its event stream, and answer it (plan approval, permissions, chat).
 

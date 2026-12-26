@@ -1,4 +1,5 @@
-import { findTagEnd } from "./parser";
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+import { findTagEnd } from "./parser.js";
 
 const TAG = "<board";
 

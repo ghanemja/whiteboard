@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // A scripted agent run, written exactly the way a real model would stream it:
 // prose with inline <board .../> ops placed right after the words they draw.
 // Ops: project, phase, task, node, part, edge, status, decision (see src/engine/board.js apply()).

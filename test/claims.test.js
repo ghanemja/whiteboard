@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Receipts for the agent's prose: what counts as a claim, and what the record says about it.
 import { test } from "node:test";
 import assert from "node:assert/strict";

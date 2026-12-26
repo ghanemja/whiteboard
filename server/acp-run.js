@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Any coding agent that speaks the Agent Client Protocol (ACP, agentclientprotocol.com) as the agent:
 // Gemini CLI, OpenCode, goose, Cursor, GitHub Copilot, Cline, Qwen Code, Claude and Codex through
 // their adapters, and the rest of the ACP registry (acp-agents.js names them). One agent process

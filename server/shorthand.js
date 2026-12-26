@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Shorthand board ops (AGENT_SHORTHAND): one op per line instead of a JSON object, about a fifth
 // fewer tokens for the same plan (docs/TOKEN_STUDY.md, "Shorthand mode"). A line is the op, then
 // its id, then key=value pairs:

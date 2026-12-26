@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // Streaming parser for agent output. Plain text passes through to onText;
 // <board op="..." .../> tags become onOp(attrs). Safe across arbitrary chunk
 // boundaries, because a real LLM stream can split a tag anywhere.

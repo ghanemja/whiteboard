@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // The end of a run, as what needs a look rather than another summary: checks that never ran
 // or failed, things it said that the record contradicts or can't back, what it asked you
 // (on the board or in passing) and assumed, what it changed in the repo that nothing on the

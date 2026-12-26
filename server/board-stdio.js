@@ -1,3 +1,5 @@
+// Agent Whiteboard · Janelle Ghanem · github.com/ghanemja/whiteboard · MITNC-1.0
+//
 // A run's board as an MCP server on stdio, for an ACP agent that takes MCP servers only as commands
 // (acp-run.js starts this for it). Each JSON-RPC message on stdin goes to the board's HTTP endpoint
 // (board-mcp.js), one at a time and in order, and its answer comes back on stdout.
